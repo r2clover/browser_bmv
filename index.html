@@ -2605,7 +2605,17 @@
 #statusBar > .status-row:first-child { display:none; }
 #statusBar > .status-row:last-child { justify-content:flex-start; gap:8px; }
 .ctrl-footer { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; }
-.ctrl-footer > .controls { grid-column:1; grid-row:1; }
+.ctrl-footer > .controls { grid-column:1; grid-row:1; flex-wrap:nowrap; gap:3px; white-space:nowrap; }
+.ctrl-footer .green-box, .ctrl-footer .rs-control { padding:0 2px; gap:2px; min-height:32px; }
+.ctrl-footer .hs-control { padding:0 3px; gap:2px; }
+.ctrl-footer .hs-value { min-width:37px; font-size:12px; }
+.ctrl-footer .controls button { padding:0; min-width:30px; min-height:30px; }
+.ctrl-footer .green-pm-btn, .ctrl-footer .rs-control button { min-width:25px; min-height:28px; }
+.ctrl-footer .green-input, .ctrl-footer .rs-input { padding:2px 1px; text-align:center; }
+.ctrl-footer .green-input { width:42px; }
+.ctrl-footer .rs-input { width:48px; }
+.ctrl-footer .rs-label { font-size:11px; margin-left:2px; }
+.ctrl-footer .footer-numbers { max-width:96px; }
 .ctrl-footer > .loop-row { grid-column:1; grid-row:2; }
 .footer-numbers { grid-column:2; grid-row:1 / span 2; align-self:start; display:flex; flex-direction:column; align-items:flex-end; min-width:0; font-size:9px; line-height:1.2; white-space:nowrap; }
 .footer-green-line { display:flex; gap:4px; max-width:100%; overflow:hidden; }
@@ -2865,7 +2875,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="ctrl-footer">
         <!-- SPEED 行 -->
         <div class="controls" style="margin-bottom:5px;">
-            <span class="hs-label" style="white-space:nowrap;">SPEED</span>
+            <label class="hs-label" for="greenInput" title="SPEED">SP</label>
             <div class="green-box">
                 <button class="green-pm-btn" id="greenMinus">－</button>
                 <input class="green-input" id="greenInput" type="number" inputmode="decimal" min="1" value="225">
@@ -2877,6 +2887,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             </div>
             <button class="saracho-btn" id="sarachoBtn">GC</button>
             <button class="rs-btn" id="rsBtn">RS</button>
+            <label class="rs-label" for="rsInput" title="PLAY SPEED">PS</label>
+            <div class="rs-control" id="rsControl">
+                <button class="rs-btn" id="rsMinus">－</button>
+                <input class="rs-input" id="rsInput" aria-label="PLAY SPEED"
+                       type="number" inputmode="decimal"
+                       step="0.05" min="0.1" max="10" value="1.00">
+                <button class="rs-btn" id="rsPlus">＋</button>
+            </div>
         </div>
         <!-- LANE 行 -->
         <div class="loop-row">
@@ -2947,7 +2965,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="detail-panel">
             <div class="detail-panel-header">
                 <span>詳細オプション</span>
-                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.083</span>
+                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.086</span>
                 <button class="detail-close" id="detailClose">✕</button>
             </div>
             <div class="detail-body">
@@ -3042,17 +3060,6 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     <button class="loop-btn" id="gaugeInitPlus">＋</button>
                     <span class="vol-val" id="gaugeInitVal">22</span>
                     <span style="font-size:11px; color:#888;">%</span>
-                </div>
-            </div>
-            <!-- PLAY SPEED -->
-            <div class="detail-section nowrap">
-                <span class="detail-label">PLAY SPEED</span>
-                <div class="rs-control" id="rsControl" style="border:none;background:transparent;padding:0;gap:4px;">
-                    <button class="rs-btn" id="rsMinus">－</button>
-                    <input class="rs-input" id="rsInput"
-                           type="number" inputmode="decimal"
-                           step="0.05" min="0.1" max="10" value="1.00">
-                    <button class="rs-btn" id="rsPlus">＋</button>
                 </div>
             </div>
             <!-- REPEAT -->
@@ -3431,6 +3438,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 <span class="detail-label">バックグラウンド再生</span>
                 <button class="fx-btn on" id="bgPlayOffBtn">OFF</button>
                 <button class="fx-btn"   id="bgPlayOnBtn">ON</button>
+            </div>
+            <div class="detail-section">
+                <span class="detail-label">省電力</span>
+                <button class="fx-btn" id="ecoBtn" aria-pressed="false">OFF</button>
+                <span style="font-size:11px">設定FPSを維持・ボムとキービームを停止</span>
             </div>
             <!-- 描画FPS -->
             <div class="detail-section nowrap">
@@ -4207,7 +4219,7 @@ class BMSViewer {
             'fxGateBtn fxRepBtn fxLpfBtn fxHpfBtn fxBpfBtn fxFlangerBtn fxPhaserBtn fxEchoBtn fxReverbBtn fxEqLowBtn fxEqMidBtn fxEqHighBtn').split(' ');
         const inputs = [...document.querySelectorAll('#detailOverlay input[type=number], #detailOverlay input[type=range], #fxOverlay input[type=range], #appearanceOverlay input[type=range]')]
             .filter(el => !['loopStartInput','loopEndInput'].includes(el.id)).map(el => el.id);
-        inputs.push('greenInput');
+        inputs.push('greenInput','rsInput');
         for (const kind of ['sud','lift']) groups.splice(groups.length-1,0,[kind+'CoverCssBtn', ...LANE_COVER_SKINS.map(s => kind+'Cover_'+s.id+'Btn')]);
         groups.splice(groups.length-1,0,['backgroundNoneBtn', ...LANE_COVER_SKINS.map(s => 'background_'+s.id+'Btn')]);
         return { groups, toggles, inputs };
@@ -4230,7 +4242,7 @@ class BMSViewer {
         values.justFrameInput = this._justFrameInterval;
         const choices = Object.fromEntries(groups.map(ids => [ids[0], ids.find(id => active(document.getElementById(id))) || ids[0]]));
         choices.sudModeABtn = 'sudMode' + this.sudMode + 'Btn';
-        return { format:'bms-viewr-settings', schemaVersion:2, side:this.currentSide,
+        return { format:'bms-viewr-settings', schemaVersion:2, eco:this._eco, side:this.currentSide,
             iidxAdjustProfiles:structuredClone(this._iidxAdjustProfiles), iidxAdjustStyle:this._lastIidxAdjustStyle,
             choices, toggles:Object.fromEntries(toggles.map(id => [id, active(document.getElementById(id))])), values,
             covers:{sud:this.sudCoverUnits, lift:this.liftCoverUnits}, pitch:{sc:this.pitchSC, key:this.pitchKey},
@@ -4301,6 +4313,7 @@ class BMSViewer {
         try {
             const { groups, toggles, inputs } = this._settingsControls();
             const active = el => el.classList.contains('on') || el.classList.contains('active');
+            this._setEco(data.eco === true);
             // 判定選択を操作できる状態にし、依存する設定から順に既存の操作を適用する。
             if (this.isPlayMode) document.getElementById('autoPlayModeBtn').click();
             if (this.currentSide !== data.side) document.querySelector(`.side-btn[data-side="${data.side}"]`).click();
@@ -4381,7 +4394,7 @@ class BMSViewer {
         };
         for (const name of ['click','input','change','pointerup','touchend']) document.addEventListener(name, e => {
             if (e.target.closest('#settingsExportBtn, #settingsImportBtn, #settingsFileInput')) return;
-            if (e.target.closest('#detailOverlay, #appearanceOverlay, #fxOverlay, .side-btn, .guide-lane-btn, #greenInput, #greenMinus, #greenPlus, #sudBtn, #sudUpBtn, #sudDownBtn, #liftBtn, #liftUpBtn, #liftDownBtn, #sudCover, #liftCover, #rsBtn, #quantize16Btn, #quantize8Btn')) schedule();
+            if (e.target.closest('#detailOverlay, #appearanceOverlay, #fxOverlay, .side-btn, .guide-lane-btn, #greenInput, #greenMinus, #greenPlus, #sudBtn, #sudUpBtn, #sudDownBtn, #liftBtn, #liftUpBtn, #liftDownBtn, #sudCover, #liftCover, #rsBtn, #rsControl, #quantize16Btn, #quantize8Btn')) schedule();
         });
         document.addEventListener('visibilitychange', () => { if (document.hidden) this._saveSettings(); });
         window.addEventListener('pagehide', () => this._saveSettings());
@@ -5326,7 +5339,11 @@ class BMSViewer {
         let lo = 0, hi = events.length;
         while (lo < hi) { const mid = (lo + hi) >>> 1; if (events[mid].position <= currentPos + 0.0001) lo = mid + 1; else hi = mid; }
         activeId = lo > 0 ? events[lo-1].bmpId : null;
-        if (activeId === null) { img.removeAttribute('src'); img.dataset.bmpId = ''; return; }
+        if (activeId === null) {
+            if (img.hasAttribute('src')) img.removeAttribute('src');
+            if (img.dataset.bmpId) img.dataset.bmpId = '';
+            return;
+        }
         const url = this._bgaImageBlobUrls && this._bgaImageBlobUrls[activeId];
         if (url && img.dataset.bmpId !== activeId) {
             img.src = url;
@@ -6318,6 +6335,8 @@ class BMSViewer {
         document.getElementById('bgPlayOnBtn').addEventListener('click',  () => _setBgPlay(true));
 
         // 描画FPS
+        this._setEco(false);
+        document.getElementById("ecoBtn").addEventListener("click", () => this._setEco(!this._eco));
         const _fpsIds = { 30:'fps30Btn', 60:'fps60Btn', 120:'fps120Btn', 144:'fps144Btn', 0:'fpsUnlimitedBtn' };
         const _setFps = (fps) => {
             this._targetFps = fps;
@@ -6663,11 +6682,12 @@ class BMSViewer {
 ・カバー内の緑数字：現在の可視緑数字（BPMに連動して変化）
 ・最低BPM・最高BPMで緑数字が異なる場合は、その順でカバー内とSPEED欄に併記します
 
-<span class="help-h1">【SPEED行（フッター）】</span>
-・緑数字入力欄：曲開始時の緑数字を指定します。この値をベースにHSが自動計算されます
+<span class="help-h1">【SP・PS行（フッター）】</span>
+・SP（SPEED）：曲開始時の緑数字を指定します。この値をベースにHSが自動計算されます
 ・HS：現在のハイスピード倍率（読み取り専用）
 ・GC：GEAR CHANGE（いわゆる皿チョン）。現在のBPMで計算した緑数字を冒頭緑数字に戻します
 ・RS：REGUL-SPEED。BPM変化に関わらず冒頭と同じスクロール速度を維持します
+・PS（PLAY SPEED）：曲の再生倍率を変更します（0.1〜10倍）。RSと組み合わせると任意のBPMで固定再生できます
 ・右端の緑数字（小）：現在のBPMから計算されたリアルタイムの緑数字です
 
 <span class="help-h1">【LANE行（フッター）】</span>
@@ -6708,10 +6728,6 @@ class BMSViewer {
 ・HARD・段位認定は残量33.32%未満で減少量が半分になります
 ・pmモード時：pmノーマル / pm辛ゲージ / pmイージーから選択できます
 ・初期ゲージ値：ゲージの開始値を変更できます（2〜100%）
-
-<span class="help-h1">【PLAY SPEED】</span>
-・曲そのものの速度を倍率で変更します（0.1〜10倍）
-・RSと組み合わせると任意のBPMで固定再生できます
 
 <span class="help-h1">【REPEAT】</span>
 ・ONにすると指定した小節範囲をループ再生します
@@ -8174,6 +8190,23 @@ class BMSViewer {
          - realSpeed: RS倍率  ← ★テンポを変える
          - pixelsPerBar: HS倍率が反映済み  ← 視覚間隔を変える
     ============================================================ */
+    _setEco(enabled) {
+        this._eco = enabled;
+        const btn = document.getElementById('ecoBtn');
+        btn.classList.toggle('on', enabled);
+        btn.setAttribute('aria-pressed', String(enabled));
+        btn.textContent = enabled ? 'ON' : 'OFF';
+        this._lastFrameRender = 0;
+        if (!enabled) return;
+        this._clearPNGKeyBeams();
+        for (const el of Object.values(this.bombElements || {})) {
+            el._beamAnimation?.cancel();
+            el.style.opacity = '0';
+        }
+        for (const el of Object.values(this.explosionElements || {})) this._stopLaneBombEffects(el);
+        for (const el of Object.values(this.ringElements || {})) el.classList.remove('ring-expand','iidx-css-ring');
+    }
+
     _animate(rafTime) {
         if (!this.isPlaying) return;
         // rAF タイムスタンプを優先（performance.now() より正確）
@@ -8261,8 +8294,9 @@ class BMSViewer {
         }
         if (this.metronomeEnabled) this._checkMetronome(prevPx, this.currentPixelPos);
         // FPSスロットル: 目標FPSより速い場合はフレームをスキップ
-        if (this._targetFps > 0) {
-            const minInterval = 1000 / this._targetFps;
+        const renderFps = this._targetFps;
+        if (renderFps > 0) {
+            const minInterval = 1000 / renderFps;
             if (now - this._lastFrameRender < minInterval - 1) {
                 this.animFrameId = requestAnimationFrame(t => this._animate(t));
                 return;
@@ -8281,7 +8315,8 @@ class BMSViewer {
         this._lastDrawTimestamp = now;
         // シークバーは3フレームに1回更新（≈20Hz）で十分
         if (!this._sbTick) this._sbTick = 0;
-        const _doSeek = (++this._sbTick >= 3) || this._usesPNGSeek();
+        const _doSeek = this._eco ? now >= (this._ecoSeekAt || 0) : (++this._sbTick >= 3 || this._usesPNGSeek());
+        if (this._eco && _doSeek) this._ecoSeekAt = now + 99;
         if (_doSeek) this._sbTick = 0;
         this._updatePositions(_doSeek);
         this._updateBgaImage();
@@ -8457,6 +8492,13 @@ class BMSViewer {
     _updateNativeJudgeLine(now=performance.now()) {
         const jl=this._elJudgLine,layers=this._nativeJudgeGlows;
         if(!jl||!layers)return;
+        if (this._eco) {
+            this._setVisualStyle(jl,'visibility','visible');
+            this._setVisualStyle(jl,'transform','');
+            this._setVisualStyle(layers[0],'opacity','0');
+            this._setVisualStyle(layers[1],'opacity','0');
+            return;
+        }
         const state=this._iidxBeatState(),params=this._iidxJudgeLineParams(state.bpm,state.count);
         const age=Math.max(0,now-(this._judgeLineCreatedAt??0));
         if(!params){
@@ -10910,6 +10952,7 @@ class BMSViewer {
     }
 
     _triggerBomb(dl, judgment = null, timeStamp, auto = false) {
+        if (this._eco) return;
         if(this.beamEnabled && this._usesPNGKeyBeam()){this._pressPNGKeyBeam(dl,timeStamp,auto);return;}
         // キービーム（レーングロー）
         if (this.beamEnabled) {
@@ -10984,6 +11027,7 @@ class BMSViewer {
     }
 
     _triggerChargeTransition(dl) {
+        if (this._eco) return;
         if (!['A','B','PNG'].includes(this.bombMode) || this.currentSide === 'PM' || (this.isPlayMode && this.autoLanes?.has(dl))) return;
         const el = this._chargeEffect(dl, '_chargeOnce');
         if (!el) return;
@@ -11003,6 +11047,7 @@ class BMSViewer {
     }
 
     _startHoldBomb(dl, transition = true) {
+        if (this._eco) return;
         if (this.bombMode === 'OFF' || (this.isPlayMode && this.autoLanes?.has(dl))) return;
         const el = this._chargeEffect(dl);
         if (!el) return;
@@ -11019,6 +11064,7 @@ class BMSViewer {
     }
 
     _startBreakBomb(dl) {
+        if (this._eco) return;
         if (this.bombMode === 'OFF' || (this.isPlayMode && this.autoLanes?.has(dl))) return;
         const el = this._chargeEffect(dl);
         if (!el) return;
@@ -11038,6 +11084,7 @@ class BMSViewer {
     }
 
     _triggerExplosion(dl) {
+        if (this._eco) return;
         if (this.bombMode === 'OFF' || (this.isPlayMode && this.autoLanes?.has(dl))) return;
         const el = this.explosionElements?.[dl];
         if (!el) return;

@@ -2605,6 +2605,18 @@
 #statusBar > .status-row:first-child { display:none; }
 #statusBar > .status-row:last-child { justify-content:flex-start; gap:8px; }
 .ctrl-footer { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; }
+#practice { margin:8px 0; padding:10px; border:1px solid #445364; border-radius:7px; background:#141921; color:#d9e4ef; font-size:13px; line-height:1.6; }
+#practice summary { color:#8bd5ff; font-weight:bold; cursor:pointer; }
+#practice .prLine { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:7px 0; }
+#practice button,#practice input,#practice select { border:1px solid #485e75; background:#233143; color:#edf6ff; padding:5px; border-radius:5px; min-height:32px; font-size:14px; touch-action:manipulation; }
+#practice input { width:62px; font-size:16px; }
+#practice button.on { color:#7effbc; border-color:#53dba6; }
+#practice small { color:#a5b4c7; }
+#prInfo { color:#87e2ba; }
+#prBars { overflow-x:auto; display:flex; gap:3px; touch-action:pan-x pan-y; }
+#prBars button { flex:none; min-width:30px; padding:2px; font-size:11px; }
+#prBars i { width:13px; background:#60c6ee; display:block; margin:0 auto; }
+#prStats { font-variant-numeric:tabular-nums; margin:8px 0; }
 .ctrl-footer > .controls { grid-column:1; grid-row:1; flex-wrap:nowrap; gap:3px; white-space:nowrap; }
 .ctrl-footer .green-box, .ctrl-footer .rs-control { padding:0 2px; gap:2px; min-height:32px; }
 .ctrl-footer .hs-control { padding:0 3px; gap:2px; }
@@ -2887,12 +2899,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             </div>
             <button class="saracho-btn" id="sarachoBtn">GC</button>
             <button class="rs-btn" id="rsBtn">RS</button>
-            <label class="rs-label" for="rsInput" title="PLAY SPEED">PS</label>
+            <span class="rs-label" id="psReset" style="touch-action:manipulation;cursor:pointer" title="ダブルタップで1.00倍">PS</span>
             <div class="rs-control" id="rsControl">
                 <button class="rs-btn" id="rsMinus">－</button>
                 <input class="rs-input" id="rsInput" aria-label="PLAY SPEED"
                        type="number" inputmode="decimal"
-                       step="0.05" min="0.1" max="10" value="1.00">
+                       step="0.01" min="0.1" max="10" value="1.00">
                 <button class="rs-btn" id="rsPlus">＋</button>
             </div>
         </div>
@@ -2965,7 +2977,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="detail-panel">
             <div class="detail-panel-header">
                 <span>詳細オプション</span>
-                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.086</span>
+                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.092</span>
                 <button class="detail-close" id="detailClose">✕</button>
             </div>
             <div class="detail-body">
@@ -3062,6 +3074,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     <span style="font-size:11px; color:#888;">%</span>
                 </div>
             </div>
+            <div class="detail-section nowrap">
+                <label class="detail-label" for="psStep">PS 変更幅</label>
+                <select id="psStep" class="fx-btn"><option>0.01</option><option selected>0.05</option><option>0.10</option></select>
+            </div>
             <!-- REPEAT -->
             <div class="detail-section">
                 <span class="detail-label">REPEAT</span>
@@ -3082,6 +3098,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     </div>
                 </div>
             </div>
+            <details id="practice">
+                <summary>区間練習・ノーツ密度・判定分析</summary>
+                <div class="prLine">カウントイン <select id="prBeats"><option value="0">OFF</option><option value="2">2拍</option><option value="4">4拍</option><option value="8">8拍</option></select>
+                <button id="prMark">区間を保存</button></div>
+                <div id="prMarks" class="prLine"></div>
+                <strong>AUTO SPEED UP</strong>
+                <div class="prLine">
+                    <label>開始 <input id="prStart" type="number" min=".1" max="10" step=".01" value="0.70"></label>
+                    <label>上限 <input id="prEnd" type="number" min=".1" max="10" step=".01" value="1.00"></label>
+                    <label>加速幅 <input id="prStep" type="number" min=".01" max="10" step=".01" value="0.02"></label>
+                    <label>BP以下 <input id="prBP" type="number" min="0" max="9999" value="3"></label>
+                    <button id="prGo">開始倍率を適用・ON</button>
+                </div>
+                <div id="prInfo" role="status">REPEAT区間で使用。AUTOは毎周、PLAYはBP条件達成時に加速。</div>
+                <div class="prLine"><strong>ノーツ数 / 小節</strong><span id="prHint"></span></div>
+                <div id="prBars"></div>
+                <div class="prLine"><strong>苦手小節（累計BP順）</strong><button id="prClear">集計リセット</button></div>
+                <div id="prWeak" class="prLine"></div>
+                <div id="prStats"></div>
+                <small>棒・苦手小節・保存区間をタップすると再生を止めて区間を選択します。終了小節は含みません。左右は画面上の鍵盤位置で分類し、中央と皿は別集計。集計は譜面読込からの手動判定のみ。カウント音量はメトロノームと共通。</small>
+            </details>
             <!-- オールスクラッチ / ノースクラッチ (IIDXのみ) -->
             <div class="detail-section nowrap" id="scrConvSection">
                 <span class="detail-label">スクラッチ変換</span>
@@ -4218,7 +4255,7 @@ class BMSViewer {
         const toggles = ('sudBtn liftBtn rsBtn fastSlowBtn judgeCounterBtn autoTimingBtn wavBgm1Btn wavBgm2Btn wavKeyBtn metronomeBtn ' +
             'fxGateBtn fxRepBtn fxLpfBtn fxHpfBtn fxBpfBtn fxFlangerBtn fxPhaserBtn fxEchoBtn fxReverbBtn fxEqLowBtn fxEqMidBtn fxEqHighBtn').split(' ');
         const inputs = [...document.querySelectorAll('#detailOverlay input[type=number], #detailOverlay input[type=range], #fxOverlay input[type=range], #appearanceOverlay input[type=range]')]
-            .filter(el => !['loopStartInput','loopEndInput'].includes(el.id)).map(el => el.id);
+            .filter(el => !el.closest('#practice') && !['loopStartInput','loopEndInput'].includes(el.id)).map(el => el.id);
         inputs.push('greenInput','rsInput');
         for (const kind of ['sud','lift']) groups.splice(groups.length-1,0,[kind+'CoverCssBtn', ...LANE_COVER_SKINS.map(s => kind+'Cover_'+s.id+'Btn')]);
         groups.splice(groups.length-1,0,['backgroundNoneBtn', ...LANE_COVER_SKINS.map(s => 'background_'+s.id+'Btn')]);
@@ -4242,7 +4279,7 @@ class BMSViewer {
         values.justFrameInput = this._justFrameInterval;
         const choices = Object.fromEntries(groups.map(ids => [ids[0], ids.find(id => active(document.getElementById(id))) || ids[0]]));
         choices.sudModeABtn = 'sudMode' + this.sudMode + 'Btn';
-        return { format:'bms-viewr-settings', schemaVersion:2, eco:this._eco, side:this.currentSide,
+        return { format:'bms-viewr-settings', schemaVersion:2, psStep:document.getElementById('psStep').value, eco:this._eco, side:this.currentSide,
             iidxAdjustProfiles:structuredClone(this._iidxAdjustProfiles), iidxAdjustStyle:this._lastIidxAdjustStyle,
             choices, toggles:Object.fromEntries(toggles.map(id => [id, active(document.getElementById(id))])), values,
             covers:{sud:this.sudCoverUnits, lift:this.liftCoverUnits}, pitch:{sc:this.pitchSC, key:this.pitchKey},
@@ -4314,6 +4351,7 @@ class BMSViewer {
             const { groups, toggles, inputs } = this._settingsControls();
             const active = el => el.classList.contains('on') || el.classList.contains('active');
             this._setEco(data.eco === true);
+            document.getElementById('psStep').value = ['0.01','0.05','0.10'].includes(data.psStep) ? data.psStep : '0.05';
             // 判定選択を操作できる状態にし、依存する設定から順に既存の操作を適用する。
             if (this.isPlayMode) document.getElementById('autoPlayModeBtn').click();
             if (this.currentSide !== data.side) document.querySelector(`.side-btn[data-side="${data.side}"]`).click();
@@ -4452,7 +4490,7 @@ class BMSViewer {
        前計算（pixelsPerBar が変わるたびに呼ぶ）
        ※ realSpeed はピクセル位置に影響しない（BPMのみ変わる）
     ============================================================ */
-    _precompute() {
+    _precompute(reuseSpeedLayout = null) {
         this._getBpmRange();
         // _bpmAtBar 用にソート済みBPM変化リストをキャッシュ（毎バー再ソートを回避）
         this._sortedBpmChanges = (this.bmsData ? (this.bmsData.bpmChanges || []) : [])
@@ -4497,6 +4535,23 @@ class BMSViewer {
         this._buildBeatMap();
         this._buildBpmNoticeIndex();
         // _precompute() で barStartPx が変わるたびに noteEvents[].px を再計算
+        if(reuseSpeedLayout){
+            const {oldScale,posFrac,oldBars}=reuseSpeedLayout;
+            const ratio=this.pixelsPerBar/oldScale;
+            const exact=new Map(oldBars.map((px,i)=>[px,this.barStartPx[i]]));
+            const scale=px=>exact.get(px)??px*ratio;
+            this.currentPixelPos=this._pos2px(posFrac);
+            for(const el of this.noteElements){
+                if(el._loopPreview||el._isOverlay)continue;
+                el._pixelPos=scale(el._pixelPos);
+                if(el._pixelEndPos!==undefined)el._pixelEndPos=scale(el._pixelEndPos);
+                if(el._loopOwnerStart!==undefined)el._loopOwnerStart=scale(el._loopOwnerStart);
+                el._offscreen=false;
+                el.style.translate='0px '+(this.currentPixelPos-el._pixelPos)+'px';
+            }
+            for(const e of this.noteEvents)if(e._loopOwnerStart!==undefined)e._loopOwnerStart=scale(e._loopOwnerStart);
+            this._rebuildOverlay();
+        }
         this._recomputeNoteEventPx();
     }
 
@@ -4906,6 +4961,7 @@ class BMSViewer {
 
     /* ── ZIP 読み込み ── */
     _beginLoad() {
+        this._resetPractice();
         this._clearInputState();
         const loadId = ++this._loadGeneration;
         this._resetHcnStates();
@@ -5051,6 +5107,7 @@ class BMSViewer {
             this._crossModeType = null; // 新規ロード時はクロスモードリセット
             const parser=new BMSParser();
             text = parser._resolveBranches(text.replace(/^\uFEFF/, '').replace(/\r/g, ''));
+            this._readMarks(text);
             this.bmsText = text; // 分岐選択後を保存。サイド変更時にも同じ譜面・音源を維持する。
             // #PLAYER 3 の判定: DP BMS (ch16-19/21-29あり) と PMS を区別
             {
@@ -5498,49 +5555,8 @@ class BMSViewer {
         this._initKeyInput(); // キー入力リスナーを初期化時に一度だけ登録
 
         // HS
-        // 緑数字入力 → HS自動計算
-        document.getElementById('greenInput').addEventListener('input', e => {
-            this._applyGreenNum(e.target.value);
-        });
-        document.getElementById('greenInput').addEventListener('blur', e => {
-            const gn = parseFloat(e.target.value);
-            if (isNaN(gn) || gn <= 0) e.target.value = this.targetGreenNum;
-            else this._applyGreenNum(e.target.value);
-        });
-
-        // 頭緑 ± ボタン
-        const _greenStep = (delta) => {
-            const el = document.getElementById('greenInput');
-            const v  = parseFloat(el.value) || 225;
-            const nv = Math.max(1, v + delta);
-            el.value = nv;
-            this._applyGreenNum(nv);
-        };
-        document.getElementById('greenMinus').addEventListener('click', () => _greenStep(-1));
-        document.getElementById('greenPlus').addEventListener('click',  () => _greenStep(+1));
-
-        // RS ★
-        document.getElementById('rsPlus').addEventListener('click', () => {
-            this.realSpeed = Math.min(10.0, Math.round((this.realSpeed+0.05)*100)/100);
-            this._onRsChange();
-        });
-        document.getElementById('rsMinus').addEventListener('click', () => {
-            this.realSpeed = Math.max(0.1, Math.round((this.realSpeed-0.05)*100)/100);
-            this._onRsChange();
-        });
-        document.getElementById('rsInput').addEventListener('input', e => {
-            const v = parseFloat(e.target.value);
-            if (!isNaN(v) && v >= 0.1 && v <= 10.0) {
-                this.realSpeed = v;
-                this._onRsChange();
-            }
-        });
-        document.getElementById('rsInput').addEventListener('blur', () => {
-            // 入力値を clamp して確定
-            this.realSpeed = Math.max(0.1, Math.min(10.0, parseFloat(document.getElementById('rsInput').value) || 1.0));
-            this._syncRsInput();
-            this._onRsChange();
-        });
+        this._bindSpeedControls();
+        this._initPractice();
 
         document.querySelectorAll('.side-btn').forEach(b =>
             b.addEventListener('click', e => this._switchSide(e.target.dataset.side)));
@@ -6687,6 +6703,7 @@ class BMSViewer {
 ・HS：現在のハイスピード倍率（読み取り専用）
 ・GC：GEAR CHANGE（いわゆる皿チョン）。現在のBPMで計算した緑数字を冒頭緑数字に戻します
 ・RS：REGUL-SPEED。BPM変化に関わらず冒頭と同じスクロール速度を維持します
+・SPとPSの±は長押しで連続変更、離すと反映。PSをダブルタップで1.00倍。
 ・PS（PLAY SPEED）：曲の再生倍率を変更します（0.1〜10倍）。RSと組み合わせると任意のBPMで固定再生できます
 ・右端の緑数字（小）：現在のBPMから計算されたリアルタイムの緑数字です
 
@@ -6911,6 +6928,7 @@ class BMSViewer {
                 this.loopMode = mode;
                 this.currentPixelPos = this._loopStartPx();
             }
+            if(!this.loopEnabled && this._ramp)this._disableRamp('リピート解除のため加速を停止しました');
             this._refreshLoopUI(true);
         };
         document.getElementById('loopToggle').addEventListener('click',          () => _setLoopMode('repeat'));
@@ -7007,8 +7025,227 @@ class BMSViewer {
     }
 
     /* ============================================================ RS 処理 */
-    _onRsChange() {
-        if (this.isPlaying && this.bmsData?.stopEvents?.length) this._startAudio(this._currentMusicSec());
+    _initPractice() {
+        const el=id=>document.getElementById(id);
+        this._practiceEl=el;
+        el('prBeats').onchange=()=>this._cancelCount();
+        this._resetPractice();
+        el('practice').ontoggle=()=>this._drawPractice();
+        el('detailBtn').addEventListener('click',()=>this._drawPractice());
+        el('prClear').onclick=()=>{this._practiceStats={};this._practiceMiss=new Map();this._drawPractice();};
+        el('prMark').onclick=()=>{
+            if(!this._readyToPlay)return;
+            this._clampLoop();
+            const pair=[this.loopStart,this.loopEnd];
+            if(!this._marks.some(([a,b])=>a===pair[0]&&b===pair[1]))this._marks.push(pair);
+            this._storeMarks();this._drawPractice();
+        };
+        el('prGo').onclick=()=>{
+            if(this._ramp){this._disableRamp('加速を停止しました');return;}
+            if(!this._readyToPlay || !this.bmsData){el('prInfo').textContent='譜面を読み込んでください';return;}
+            const fields=['prStart','prEnd','prStep','prBP'].map(el);
+            const [start,end,step,bp]=fields.map(f=>f.valueAsNumber);
+            if(fields.some(f=>!Number.isFinite(f.valueAsNumber)||!f.validity.valid)||start>end){
+                el('prInfo').textContent='開始・上限は0.10〜10.00、開始≦上限、加速幅は0.01以上、BPは0以上の整数です';return;
+            }
+            this._selectPractice(this.loopStart,this.loopEnd);
+            this._setPlaySpeed(start);
+            this._ramp={end,step,bp};
+            el('prGo').classList.add('on');el('prGo').textContent='加速 OFF にする';
+            el('prInfo').textContent='再生で開始。AUTOは毎周、PLAYはBP '+bp+'以下で加速。';
+        };
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)this._cancelCount();});
+    }
+
+    _disableRamp(message) {
+        this._ramp=null;
+        const el=this._practiceEl;
+        el('prGo').classList.remove('on');el('prGo').textContent='開始倍率を適用・ON';
+        el('prInfo').textContent=message;
+    }
+
+    _resetPractice() {
+        this._cancelCount();
+        this._practiceStats={};this._practiceMiss=new Map();this._marks=[];this._markKey=null;
+        this._disableRamp('AUTOは毎周、PLAYはBP条件達成時に加速。');
+    }
+
+    _readMarks(text) {
+        let hash=2166136261;
+        for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+        this._marks=[];this._practiceStats={};this._practiceMiss=new Map();
+        this._markKey='bms.pr.'+text.length+'.'+(hash>>>0);
+        try {
+            const data=JSON.parse(localStorage.getItem(this._markKey)||'[]');
+            this._marks=data.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isInteger)&&p[0]>=0&&p[0]<p[1]);
+        } catch {this._marks=[];}
+    }
+
+    _storeMarks() {
+        try {localStorage.setItem(this._markKey,JSON.stringify(this._marks));}
+        catch {this._practiceEl('prInfo').textContent='保存領域を利用できないため、今回はメモリ内のみ保存します';}
+    }
+
+    _selectPractice(a,b) {
+        this._cancelCount();
+        if(this.isPlaying)this._togglePlay();
+        this.loopStart=a;this.loopEnd=b;this._clampLoop();
+        if(!this.loopEnabled)this.loopMode='repeat';
+        this.loopEnabled=true;this._pausedMusicSec=undefined;
+        this._syncLoopInputs();this._applyLoopChange();this._resetPlayCounters();
+        this._drawPractice();
+    }
+
+    _recordPractice(j,dl,note) {
+        if(!this.isPlayMode||!this.isPlaying||dl==null||this.autoLanes?.has(dl))return;
+        const pm=this.currentSide==='PM', key=pm?dl:this.currentSide==='2P'?dl:dl-1;
+        const mid=pm?4:3;
+        const side=!pm&&(key<0||key===7)?'皿':key===mid?'中央':key<mid?'左':'右';
+        const stats=this._practiceStats[side]??={total:0,pg:0,bp:0};
+        stats.total++;if(j==='PGREAT')stats.pg++;
+        if(j==='BAD'||j==='POOR'){
+            stats.bp++;
+            const bar=this._px2bar(note?.px??this.currentPixelPos);
+            this._practiceMiss.set(bar,(this._practiceMiss.get(bar)||0)+1);
+        }
+    }
+
+    _drawPractice() {
+        const el=this._practiceEl;
+        if(!el('practice').open)return;
+        for(const id of ['prBars','prMarks','prWeak','prStats','prHint'])el(id).replaceChildren();
+        if(!this.bmsData||!this._readyToPlay){el('prHint').textContent='譜面未読込';return;}
+        const button=(id,text,fn)=>{
+            const b=document.createElement('button');b.textContent=text;b.onclick=fn;el(id).append(b);return b;
+        };
+        this._marks.forEach(([a,b],i)=>{
+            button('prMarks',a+'〜'+b,()=>this._selectPractice(a,b));
+            button('prMarks','×',()=>{this._marks.splice(i,1);this._storeMarks();this._drawPractice();}).ariaLabel=a+'〜'+b+'を削除';
+        });
+        const counts=new Uint32Array(this.maxBars);
+        let peak=1;
+        for(const e of this.noteEvents)if(!e.isAutoBgm&&!e.isEnd){
+            const bar=this._px2bar(e.px);
+            if(bar<counts.length)peak=Math.max(peak,++counts[bar]);
+        }
+        el('prHint').textContent='上段はノーツ数、下段は小節番号';
+        counts.forEach((n,i)=>{
+            const b=button('prBars',String(n),()=>this._selectPractice(i,i+1));
+            const bar=document.createElement('i'),h=Math.round(44*n/peak);
+            bar.style.height=h+'px';bar.style.marginTop=(44-h)+'px';b.append(bar,String(i));
+            b.classList.toggle('on',this.loopEnabled&&i>=this.loopStart&&i<this.loopEnd);
+        });
+        for(const [bar,n] of [...this._practiceMiss].sort((a,b)=>b[1]-a[1]).slice(0,5)){
+            button('prWeak',bar+'小節 · BP '+n,()=>this._selectPractice(bar,bar+1));
+        }
+        if(!this._practiceMiss.size)el('prWeak').textContent='BAD・POORなし';
+        for(const side of ['左','中央','右','皿']){
+            const st=this._practiceStats[side];if(!st)continue;
+            const row=document.createElement('div');
+            row.textContent=side+'　'+st.total+'判定　PG率 '+(100*st.pg/st.total).toFixed(1)+'%　BP '+st.bp;
+            el('prStats').append(row);
+        }
+    }
+
+    _nextPracticeSpeed() {
+        const ramp=this._ramp;
+        if(!ramp||!this.loopEnabled)return this.realSpeed;
+        if(this.isPlayMode){
+            let bp=this._bdCount+this._prCount, playable=0;
+            const start=this.barStartPx[this.loopStart], end=this.barStartPx[this.loopEnd];
+            for(const e of this.noteEvents){
+                if(e.px<start||e.px>=end||e.isAutoBgm||this.autoLanes?.has(e.dl)||e.isEnd)continue;
+                playable++;if(!e.judged)bp++;
+            }
+            if(!playable||bp>ramp.bp)return this.realSpeed;
+        }
+        if(this.realSpeed>=ramp.end)return this.realSpeed;
+        return Math.min(ramp.end,Math.round((this.realSpeed+ramp.step)*100)/100);
+    }
+
+    _cancelCount() {
+        if(!this._countTimer)return;
+        clearTimeout(this._countTimer);this._countTimer=null;
+        document.getElementById('playBtn').textContent='再生';
+    }
+
+    _countIn(beats) {
+        const px=this.loopEnabled?this._loopStartPx():this.currentPixelPos;
+        const interval=60000/Math.max(1,this._bpmAt(px));
+        const start=performance.now();
+        let i=0;
+        const tick=()=>{
+            if(i===beats){this._cancelCount();this._togglePlay(true);return;}
+            this._playMetronome(i===0);
+            document.getElementById('playBtn').textContent='停止 '+(beats-i);
+            this._countTimer=setTimeout(tick,Math.max(0,start+(++i)*interval-performance.now()));
+        };
+        tick();
+    }
+
+    _bindSpeedControls() {
+        const sp = document.getElementById('greenInput'), ps = document.getElementById('rsInput');
+        const commit = input => {
+            if (input === ps) {
+                this._setPlaySpeed(parseFloat(ps.value));
+            } else {
+                const n = Math.max(1, parseFloat(sp.value) || this.targetGreenNum);
+                sp.value = n;
+                if (n !== this.targetGreenNum) this._applyGreenNum(n);
+            }
+        };
+        for (const input of [sp,ps]) {
+            for (const type of ['change','blur']) input.addEventListener(type,()=>commit(input));
+            input.addEventListener('keydown',e=>{if(e.key==='Enter') input.blur();});
+        }
+        let lastTap = -Infinity;
+        document.getElementById('psReset').addEventListener('click',()=>{
+            const now=performance.now();
+            if(now-lastTap<400){this._setPlaySpeed(1);this._saveSettings();lastTap=-Infinity;}
+            else lastTap=now;
+        });
+        // 長押し中は数値だけを更新し、離した時に一度だけ譜面へ反映。
+        for (const [prefix,input] of [['green',sp],['rs',ps]]) {
+            for (const dir of [-1,1]) {
+                const btn=document.getElementById(prefix+(dir>0?'Plus':'Minus'));
+                let timer, pointer=null, repeated=false;
+                const step=()=>{
+                    const delta=input===ps ? Number(document.getElementById('psStep').value) : 1;
+                    const next=Math.round((Number(input.value)+dir*delta)*100)/100;
+                    input.value=input===ps ? Math.max(.1,Math.min(10,next)).toFixed(2) : Math.max(1,next);
+                };
+                const finish=()=>{
+                    if(pointer===null)return;
+                    pointer=null;clearTimeout(timer);
+                    if(repeated){commit(input);this._saveSettings();}
+                };
+                btn.addEventListener('pointerdown',e=>{
+                    if(!e.isPrimary||e.button!==0)return;
+                    repeated=false;pointer=e.pointerId;btn.setPointerCapture(pointer);
+                    const repeat=()=>{repeated=true;step();timer=setTimeout(repeat,95);};
+                    timer=setTimeout(repeat,400);
+                });
+                for(const event of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(event,finish);
+                window.addEventListener('blur',finish);
+                btn.addEventListener('contextmenu',e=>e.preventDefault());
+                btn.addEventListener('click',e=>{
+                    if(repeated&&e.detail){repeated=false;return;}
+                    step();commit(input);
+                });
+            }
+        }
+    }
+
+    _setPlaySpeed(value) {
+        const next = Number.isFinite(value) ? Math.max(.1,Math.min(10,Math.round(value*100)/100)) : this.realSpeed;
+        if(next===this.realSpeed){this._syncRsInput();return;}
+        const sec = this.isPlaying ? this._currentMusicSec() : null;
+        this.realSpeed=next;
+        this._onRsChange(sec);
+    }
+
+    _onRsChange(resumeSec) {
+
         this._syncRsInput();
         // BPMマーカーラベルを実効BPM（baseBpm × realSpeed）で更新
         document.querySelectorAll('.bpm-label').forEach(el => {
@@ -7021,7 +7258,7 @@ class BMSViewer {
         document.getElementById('rsControl').classList.toggle('active', Math.abs(this.realSpeed - 1.0) > 0.001);
         // RS変化でBPMが変わるので緑数字を再適用してHSを更新
         const gv = document.getElementById('greenInput');
-        if (gv) this._applyGreenNum(gv.value);
+        if (gv) this._applyGreenNum(gv.value, resumeSec);
     }
 
     // IIDX計算用FPS/Hzは60固定。描画FPS設定・処理落ちから独立させる。
@@ -7050,6 +7287,7 @@ class BMSViewer {
 
     /* 現在BPMで計算した値を表示。固定モードでも目標値で上書きしない。 */
     _updateRealGreen(currentBpm) {
+        this._greenFrame = null;
         const el  = this._elStatusGreen || (this._elStatusGreen = document.getElementById('statusGreenNum'));
         const cg  = this._elCoverGreen || (this._elCoverGreen = document.getElementById('sudCoverGreen'));
         const cgr = this._elCoverGreenRange || (this._elCoverGreenRange = document.getElementById('sudCoverGreenRange'));
@@ -7086,24 +7324,33 @@ class BMSViewer {
     }
 
     /* 曲頭の実効BPMと目標緑数字からHSを決定 */
-    _applyGreenNum(value) {
+    _applyGreenNum(value, resumeSec = null) {
         const gn = parseFloat(value);
         if (isNaN(gn) || gn <= 0) return;
         this.targetGreenNum = gn;
         if (!this.bmsData) return;
+        const oldScale=this.pixelsPerBar, oldBars=this.barStartPx;
+        const posFrac=this._px2posFrac(this.currentPixelPos);
         const baseBpm = (this.bmsData.headers.bpm || 130) * this.realSpeed;
         this.hiSpeed  = this._calcAdjustedHS(baseBpm, gn);
         const label   = '×' + this.hiSpeed.toFixed(2);
         document.getElementById('hsValue').textContent   = label;
-        // HSが変わったので再描画
-        const posFrac  = this._px2posFrac(this.currentPixelPos);
         const wasPlaying = this.isPlaying;
         if (wasPlaying) { this.isPlaying=false; cancelAnimationFrame(this.animFrameId); }
-        this._precompute();
-        this.currentPixelPos = this._pos2px(posFrac);
-        this.renderNotes();
-        this._updatePositions();
-        if (wasPlaying) { this.isPlaying=true; this.lastTimestamp=performance.now(); this._animate(); }
+        if(oldScale>0 && oldBars?.length && this.noteEvents?.length && this.noteElements?.length){
+            this._resetCommonScroll();
+            this._precompute({oldScale,posFrac,oldBars});
+        } else {
+            this._precompute();
+            this.currentPixelPos=this._pos2px(posFrac);
+            this.renderNotes();
+            this._updatePositions();
+        }
+        if (wasPlaying) {
+            this.isPlaying=true;
+            if(resumeSec!==null)this._startAudio(resumeSec);
+            this.lastTimestamp=performance.now(); this._animate();
+        }
         else this._updateRealGreen();
     }
 
@@ -8147,13 +8394,16 @@ class BMSViewer {
 
     _closeResult() {document.getElementById('resultOverlay')?.classList.remove('open');}
 
-    _togglePlay() {
+    _togglePlay(afterCount = false) {
+        if(this._countTimer){this._cancelCount();return;}
         if (this._isLoading || !this._readyToPlay || !this.bmsData) return;
         if (!this.isPlaying && this._resultEnded) {
             this.currentPixelPos=0;this.lastProcessedPx=0;this._pausedMusicSec=undefined;
             this.audioPlayStart=0;this._syncCombo();this._resetPlayCounters();this._updatePositions();
         }
         if (!this.isPlaying && this.isPlayMode && this._gaugeFailed) return;
+        const beats=Number(this._practiceEl('prBeats').value);
+        if(!this.isPlaying&&!afterCount&&beats){this._countIn(beats);return;}
         const btn=document.getElementById('playBtn');
         if (this.isPlaying) {
             this._pausedMusicSec = this._currentMusicSec();
@@ -8167,7 +8417,10 @@ class BMSViewer {
             btn.textContent='再生'; btn.classList.replace('btn-secondary','btn-success');
         } else {
             const resumeSec = this._currentMusicSec();
-            if(this.loopEnabled) this.currentPixelPos=this._loopStartPx();
+            if(this.loopEnabled){
+                this.currentPixelPos=this._loopStartPx();
+                if(this.isPlayMode)this._resetPlayCounters();
+            }
             if (!this.isPlayMode) {
                 const pause = this._hcnAutoPause;
                 if (!this.loopEnabled && pause?.source === this.noteEvents && Math.abs(pause.sec - resumeSec) < 1e-6
@@ -8215,7 +8468,7 @@ class BMSViewer {
         const dt  = (now - this.lastTimestamp) / 1000;
         this.lastTimestamp = now;
 
-        const prevPx = this.currentPixelPos;
+        let prevPx = this.currentPixelPos;
         const hasStops = !!this.bmsData?.stopEvents?.length;
         const prevSec = hasStops ? this._lastMusicSec ?? this._px2sec(prevPx) : undefined;
         let musicSec;
@@ -8264,6 +8517,16 @@ class BMSViewer {
                     for(const el of this.lnElements||[]){if(el._holdBombing)this._stopHoldBomb(el._dl);el._holdBombing=false;el._endBombed=false;}
                     this._cutSeamlessHolds(this._px2sec(ep));
                 }
+                const speed=this._nextPracticeSpeed();
+                if(speed!==this.realSpeed){
+                    const prevPos=this._px2posFrac(prevPx);
+                    // 折り返し後のクロック開始は共通処理に任せ、二重の再生ループを防止。
+                    this.isPlaying=false;
+                    try {this._setPlaySpeed(speed);} finally {this.isPlaying=true;}
+                    prevPx=this._pos2px(prevPos);
+                    this._loopWrapInfo={prevEp:this.barStartPx[this.loopEnd],newStart:this._loopStartPx()};
+                    if(speed>=this._ramp.end)this._disableRamp('上限 '+speed.toFixed(2)+' 倍に到達');
+                }
                 this._syncCombo();
                 this._resetPlayCounters();
                 // S/H-RANDOM: ループごとに新しいランダム配置を生成
@@ -8271,6 +8534,7 @@ class BMSViewer {
                     this._buildNoteRandomMap(this.hRandomActive);
                 }
                 if (this.isPlaying) this._startAudio(hasStops ? musicSec : null);
+                if(!hasStops)musicSec=this.audioStartSec;
             }
         }
 
@@ -8326,7 +8590,13 @@ class BMSViewer {
         const _bpmT   = Math.round(bpm);
         if (_posT   !== this._lastPosText)   { (this._elPosDisplay  ||(this._elPosDisplay  =document.getElementById('positionDisplay'))).textContent = _posT;   this._lastPosText   = _posT;   }
         if (_bpmT   !== this._lastBpmText)   { (this._elBpmDisplay  ||(this._elBpmDisplay  =document.getElementById('bpmDisplay'))).textContent      = _bpmT;   this._lastBpmText   = _bpmT;   }
-        this._updateRealGreen(bpm);
+        const units = this._visibleLaneUnits();
+        const last = this._greenFrame;
+        if (!last || last.chart !== this.bmsData || last.bpm !== bpm || last.hs !== this.hiSpeed ||
+            last.speed !== this.realSpeed || last.units !== units) {
+            this._updateRealGreen(bpm);
+            this._greenFrame = {chart:this.bmsData,bpm,hs:this.hiSpeed,speed:this.realSpeed,units};
+        }
         // ステータスバー: 経過時間
         if (this.audioPlayStart > 0) {
             const elapsedSec = Math.max(0, (performance.now() / 1000 - this.audioPlayStart) * this.realSpeed + this.audioStartSec);
@@ -8424,15 +8694,17 @@ class BMSViewer {
         const phaseChanged = this._lnAnimFrameCount === 0 || this._lnAnimFrameCount === 8;
         const isF2 = this._lnAnimFrameCount >= 8;
         const seamless = this.loopEnabled && this.loopMode === 'seamless';
-        const indexed = (!seamless||this.noteScrollMode==='COMMON') && this._drawIndexValid && this._drawIndexSource === this.noteElements && this._drawLastPx === this.currentPixelPos;
+        const indexed = this._drawIndexValid && this._drawIndexSource === this.noteElements && this._drawLastPx === this.currentPixelPos;
         if (!indexed && !phaseChanged && this._lnAnimationSource === this.lnElements) return;
         if (this._lnAnimationSource !== this.lnElements) {
             this._lnAnimationSource = this.lnElements;
             this._lnAnimationSet = new Set(this.lnElements);
         }
         // 通常再生は位置更新で求めた表示候補を再利用。折り返し表示は全LNを扱う。
-        const targets = indexed ? this._drawActiveRecords.map(r => r.el).filter(el => this._lnAnimationSet.has(el)) : this.lnElements;
-        for (const el of targets) {
+        const targets = indexed ? this._drawActiveRecords : this.lnElements;
+        for (const item of targets) {
+            const el = indexed ? item.el : item;
+            if (indexed && !this._lnAnimationSet.has(el)) continue;
             const entered = el._lnAnimationTick !== (this._lnAnimationTick || 0);
             if (phaseChanged || entered) {
                 const active = !el._dimMask || el._dimMaskHidden === true;
@@ -9286,12 +9558,15 @@ class BMSViewer {
         const judgeEvents = iidx ? (this._autoJudgeEvents || events) : events;
         const visualField = iidx ? (timed ? '_judgeSec' : '_judgePx') : (timed ? '_visualSec' : 'adjPxVisual');
         const soundField = timed ? '_soundSec' : 'adjPxSound';
-        const visualStart = this._noteLowerBound(judgeEvents, from, visualField);
 
+
+        const visualStart = !this.isPlayMode || this.autoLanes?.size
+            ? this._noteLowerBound(judgeEvents, from, visualField) : 0;
         // ── Pass 1: 判定エフェクト ──────────────────────────────────────────
         // プレイモードでは自動判定しない（プレイヤー入力で判定）
         if (!this.isPlayMode) {
             let triggered = false;
+
             const bombed = new Set();
             const pmPositions = new Set();
             for (let i = visualStart; i < judgeEvents.length; i++) {
@@ -9327,6 +9602,7 @@ class BMSViewer {
         if (this.isPlayMode && this.autoLanes && this.autoLanes.size > 0) {
             for (let i = visualStart; i < judgeEvents.length; i++) {
                 const e = judgeEvents[i];
+                if((e[visualField]??e.px)>to)break;
                 if (e.isAutoBgm || this._seamlessEventExcluded(e) || !this.autoLanes.has(e.dl) || e.judged) continue;
                 const _ePx = e[visualField] ?? e.px;
                 if (_ePx <= from) continue;
@@ -10072,7 +10348,8 @@ class BMSViewer {
 
     // isEmptyPoor=true: 空POOR（BADと同じ-100）、false: 見逃しPOOR（-300）
     // isMiss=true: 見逃しPOOR（ボタン未押し）→ PMキービーム出さない
-    _applyJudgment(judgment, dl, isEmptyPoor = false, isMiss = false) {
+    _applyJudgment(judgment, dl, isEmptyPoor = false, isMiss = false, note = null) {
+        this._recordPractice(judgment,dl,note);
         if (this.currentSide !== 'PM') {
             this._autoAdjustMissStreak = isMiss ? (this._autoAdjustMissStreak || 0) + 1 : 0;
             if (this._autoAdjustMissStreak >= 50 && !this._autoAdjustStopped) {
@@ -10259,7 +10536,7 @@ class BMSViewer {
     }
 
     _clearPNGJudgment() {
-        if (this._pngJudgeRAF) cancelAnimationFrame(this._pngJudgeRAF);
+        if (this._pngJudgeRAF) this._effectQueue?.delete(this._pngJudgeRAF);
         this._pngJudgeRAF = null;
         this._pngJudgeState = null;
         if (this._pngJudgeDOM) this._pngJudgeDOM.root.style.display = 'none';
@@ -10291,6 +10568,18 @@ class BMSViewer {
         this._ensurePNGJudgeAnimation();
     }
 
+    // 判定とビームの更新を同じフレームに集約する。
+    _queueEffect(fn) {
+        const queue=this._effectQueue??=new Set();
+        queue.add(fn);
+        if(!this._effectFrame)this._effectFrame=requestAnimationFrame(now=>{
+            this._effectFrame=null;
+            this._effectQueue=null;
+            for(const cb of queue)cb(now);
+        });
+        return fn;
+    }
+
     _ensurePNGJudgeAnimation() {
         if (this._pngJudgeRAF) return;
         const tick = now => {
@@ -10303,7 +10592,7 @@ class BMSViewer {
             // processing. Its HUD may only begin on a later frame timestamp.
             const firstHUDMs = state.notifyMs + (state.kind === 'PGREAT' ? 1000 / 120 : 0);
             if (state.startMs === null && now < firstHUDMs) {
-                this._pngJudgeRAF = requestAnimationFrame(tick); return;
+                this._pngJudgeRAF = this._queueEffect(tick); return;
             }
             // Do not stretch the opening 8.33ms white phase to a whole browser frame.
             if (state.startMs === null) state.startMs = state.kind === 'PGREAT' ? firstHUDMs : now;
@@ -10311,9 +10600,9 @@ class BMSViewer {
             this._pngJudgeRAF = null;
             // Held CN judgments refresh within 333ms, before this 500ms lifetime ends.
             // Once expired, the next actual judgment starts the loop again.
-            if (now - state.startMs < 500) this._pngJudgeRAF = requestAnimationFrame(tick);
+            if (now - state.startMs < 500) this._pngJudgeRAF = this._queueEffect(tick);
         };
-        this._pngJudgeRAF = requestAnimationFrame(tick);
+        this._pngJudgeRAF = this._queueEffect(tick);
     }
 
     _refreshPNGChargeJudgment(now) {
@@ -10703,7 +10992,7 @@ class BMSViewer {
                 return; // 空POORは候補を消費しない。
             }
             best.judged = true;
-            this._applyJudgment(judgment, dl);
+            this._applyJudgment(judgment, dl, false, false, best);
             this._showFastSlow(deltaMs, judgment);
             if (this.autoTimingEnabled && judgment !== 'POOR') this._updateAutoTiming(rawDeltaMs, judgment);
             // LN保持開始
@@ -10772,7 +11061,7 @@ class BMSViewer {
                 if (['PGREAT','GREAT','GOOD'].includes(judgment)) judgment = 'PGREAT';
                 hcn.tail.judged = true;
                 hcn.breakSuppressed = judgment === 'PGREAT';
-                this._applyJudgment(judgment, dl);
+                this._applyJudgment(judgment, dl, false, false, hcn.tail);
                 this._showFastSlow(delta, judgment);
                 if (this.autoTimingEnabled && judgment !== 'POOR') this._updateAutoTiming(delta, judgment);
             }
@@ -10797,7 +11086,7 @@ class BMSViewer {
         // IIDXのCN離し: GOOD窓内（区間2〜7）はPGREAT。PMSは通常判定を維持。
         if (this.currentSide !== 'PM' && ['PGREAT','GREAT','GOOD'].includes(judgment)) judgment = 'PGREAT';
         tailEv.judged = true;
-        this._applyJudgment(judgment, dl);
+        this._applyJudgment(judgment, dl, false, false, tailEv);
         this._showFastSlow(deltaMs, judgment);
         if (this.autoTimingEnabled && judgment !== 'POOR') this._updateAutoTiming(rawDeltaMs, judgment);
     }
@@ -10829,7 +11118,7 @@ class BMSViewer {
                 this._stopHoldBomb(e.dl);
                 if (e.isHCN) this._endHcn(e.dl);
             }
-            this._applyJudgment('POOR', e.dl, false, true);
+            this._applyJudgment('POOR', e.dl, false, true, e);
             if (this._gaugeFailed) break;
         }
     }
@@ -10919,7 +11208,7 @@ class BMSViewer {
 
     _queuePNGKeyBeams() {
         if(this._pngKeyBeamRAF)return;
-        this._pngKeyBeamRAF=requestAnimationFrame(now=>{
+        this._pngKeyBeamRAF=this._queueEffect(now=>{
             this._pngKeyBeamRAF=null;
             if(this._drawPNGKeyBeams(now))this._queuePNGKeyBeams();
         });
@@ -10945,7 +11234,7 @@ class BMSViewer {
     }
 
     _clearPNGKeyBeams() {
-        if(this._pngKeyBeamRAF)cancelAnimationFrame(this._pngKeyBeamRAF);
+        if(this._pngKeyBeamRAF)this._effectQueue?.delete(this._pngKeyBeamRAF);
         this._pngKeyBeamRAF=null;
         for(const dl of this._pngKeyBeamStates?.keys()||[])this._cancelPNGKeyBeam(dl);
         this._pngKeyBeamStates?.clear();
@@ -11364,10 +11653,10 @@ class BMSViewer {
             state.lampOn=lampOn;
         }
         // Preserve RNG sampling even when the resulting pixels do not change.
-        const tick=Math.floor(now*120/1000);
+        const tick=Math.floor(now*(this._eco?15:120)/1000);
         if(tick!==state.tick){state.tick=tick;state.missing=this.isPlaying?Math.floor(Math.random()*4):0;}
         const lit=Math.max(0,spec.value-state.missing*2),x=15;
-        const glow=spec.kind==='exhard'?Math.abs(Math.sin((Math.floor(now*60/1000)*4%360)*Math.PI/180)):0;
+        const glow=spec.kind==='exhard'?Math.abs(Math.sin(((this._eco?tick*4:Math.floor(now*60/1000))*4%360)*Math.PI/180)):0;
         const bodyKey=spec.value+'/'+lit+'/'+glow+'/'+(this._gaugeAssetRevision || 0);
         if(state.bodyKey!==bodyKey){
             ctx.clearRect(0,0,480,64);
@@ -11828,7 +12117,7 @@ class BMSViewer {
                 }
             }
         }
-        if (!this.isPlaying || (seamless&&!this._commonScroll) || !this._drawIndexValid) { this._restoreDrawDOM(); return; }
+        if (!this.isPlaying || (seamless&&!this._seamlessBounds()) || !this._drawIndexValid) { this._restoreDrawDOM(); return; }
         const wanted=this._drawDOMWanted||(this._drawDOMWanted=new Set());wanted.clear();
         for (const record of this._drawActiveRecords) if (this._drawDOMEligible.has(record.el)) wanted.add(record.el);
         for (const el of this._drawDOMMounted) if (!wanted.has(el)) el.remove();
@@ -11865,8 +12154,8 @@ class BMSViewer {
         if (this._drawIndexSource && (this._drawIndexSource !== this.noteElements
             || this._drawIndexLength !== this.noteElements.length)) this._clearDrawIndex();
         if(!this._drawActiveRecords)this._drawActiveRecords=[];
-        // 停止中・特殊な折り返しは従来の全件処理を使い、シークや設定変更の挙動を保つ。
-        if (!this.isPlaying || (seamless&&this.noteScrollMode!=='COMMON')) {
+        // 停止中・無効な区間は従来の全件処理を使い、シークや設定変更の挙動を保つ。
+        if (!this.isPlaying || (seamless && !this._seamlessBounds())) {
             this._drawLastPx = null;
             this._drawActiveRecords.length=0;
             return this.noteElements;

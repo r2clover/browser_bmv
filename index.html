@@ -2706,6 +2706,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </script>
 </head>
 <body>
+<button hidden type="button" id="audioRestore" style="position:fixed;z-index:20000;left:50%;top:12%;transform:translateX(-50%);white-space:nowrap;background:#153d59;color:white;border:1px solid #86cbff;border-radius:12px;padding:14px 22px;font-size:16px;touch-action:manipulation">タップして音声を復帰</button>
 <div id="appScaler">
 <div class="container">
     <div class="header">
@@ -2977,7 +2978,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="detail-panel">
             <div class="detail-panel-header">
                 <span>詳細オプション</span>
-                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.092</span>
+                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.094</span>
                 <button class="detail-close" id="detailClose">✕</button>
             </div>
             <div class="detail-body">
@@ -3097,6 +3098,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                         <button class="loop-btn loop-btn-end" id="loopEndPlus">＋</button>
                     </div>
                 </div>
+            </div>
+            <div class="detail-section">
+                <label style="display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer">
+                    <input type="checkbox" id="loopReroll" style="width:20px;height:20px;accent-color:#53dba6">
+                    ループごとにランダムを再抽選（R・S・H）
+                </label>
             </div>
             <details id="practice">
                 <summary>区間練習・ノーツ密度・判定分析</summary>
@@ -3475,6 +3482,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 <span class="detail-label">バックグラウンド再生</span>
                 <button class="fx-btn on" id="bgPlayOffBtn">OFF</button>
                 <button class="fx-btn"   id="bgPlayOnBtn">ON</button>
+                <button class="fx-btn" id="audioResetBtn">音声を復帰</button>
             </div>
             <div class="detail-section">
                 <span class="detail-label">省電力</span>
@@ -4075,7 +4083,6 @@ class BMSViewer {
         this._loadGeneration = 0;
         this._isLoading      = false;
         this._readyToPlay    = false;
-        this._needAudioRestart = false; // バックグラウンド復帰時の音声再スケジュールフラグ
         this._wasInBackground  = false; // visibilitychange: hidden が発火したかどうか
         this.mirrorActive    = false;  // MIRROR ON/OFF
         this.sRandomActive   = false;  // S-RANDOM ON/OFF
@@ -4279,7 +4286,7 @@ class BMSViewer {
         values.justFrameInput = this._justFrameInterval;
         const choices = Object.fromEntries(groups.map(ids => [ids[0], ids.find(id => active(document.getElementById(id))) || ids[0]]));
         choices.sudModeABtn = 'sudMode' + this.sudMode + 'Btn';
-        return { format:'bms-viewr-settings', schemaVersion:2, psStep:document.getElementById('psStep').value, eco:this._eco, side:this.currentSide,
+        return { format:'bms-viewr-settings', schemaVersion:2, loopReroll:document.getElementById('loopReroll').checked, psStep:document.getElementById('psStep').value, eco:this._eco, side:this.currentSide,
             iidxAdjustProfiles:structuredClone(this._iidxAdjustProfiles), iidxAdjustStyle:this._lastIidxAdjustStyle,
             choices, toggles:Object.fromEntries(toggles.map(id => [id, active(document.getElementById(id))])), values,
             covers:{sud:this.sudCoverUnits, lift:this.liftCoverUnits}, pitch:{sc:this.pitchSC, key:this.pitchKey},
@@ -4350,6 +4357,7 @@ class BMSViewer {
         try {
             const { groups, toggles, inputs } = this._settingsControls();
             const active = el => el.classList.contains('on') || el.classList.contains('active');
+            document.getElementById('loopReroll').checked=data.loopReroll===true;
             this._setEco(data.eco === true);
             document.getElementById('psStep').value = ['0.01','0.05','0.10'].includes(data.psStep) ? data.psStep : '0.05';
             // 判定選択を操作できる状態にし、依存する設定から順に既存の操作を適用する。
@@ -4692,30 +4700,139 @@ class BMSViewer {
     /* ============================================================
        音声エンジン
     ============================================================ */
-    _ensureAudioCtx() {
-        if (!this._audioCtx) {
-            this._audioCtx = new (window.AudioContext||window.webkitAudioContext)({ latencyHint: 'interactive' });
-            this._initFxChain();
-            // AudioContext の状態変化を監視
-            // iOS Safari はバックグラウンド移行時に 'interrupted' にする
-            const audioCtx = this._audioCtx;
-            audioCtx.onstatechange = () => {
-                if (audioCtx !== this._audioCtx) return;
-                const state = audioCtx.state;
-                if ((state === 'suspended' || state === 'interrupted') && this.isPlaying) {
-                    // 自動 resume を試みる（ユーザー操作なしでは効かない場合もある）
-                    this._audioCtx.resume().catch(() => {});
+
+    _discardAudioContext() {
+        const ctx=this._audioCtx;
+        if(ctx){
+            ctx.onstatechange=null;
+            if(ctx.state!=='closed')ctx.close().catch(()=>{});
+        }
+        this._audioCtx=this._fxChainInput=this._fx=null;
+        this._keyGainNode=this._keyDirectGain=null;
+    }
+
+    _clearAudioRecovery() {
+        clearTimeout(this._audioCheck);
+        this._audioRecovery=null;
+        this._audioPark=null;
+        document.getElementById('audioRestore').hidden=true;
+    }
+
+    _parkAudio() {
+        if(!this.isPlaying || this._audioPark)return;
+        const sec=this._currentMusicSec();
+        this._audioPark={sec};
+        this._pausedMusicSec=sec;
+        cancelAnimationFrame(this.animFrameId);
+        this._stopAudio();
+    }
+
+    _watchAudioClock(ctx) {
+        if(document.hidden||!this.isPlaying||this._audioRecovery?.ctx===ctx)return;
+        const check=this._audioRecovery={ctx,time:ctx.currentTime};
+        const inspect=()=>{
+            if(this._audioRecovery!==check||ctx!==this._audioCtx||document.hidden||!this.isPlaying)return;
+            if(ctx.state==='running' && ctx.currentTime>check.time){
+                const parked=this._audioPark;
+                this._clearAudioRecovery();
+                if(parked){
+                    this._startAudio(parked.sec);
+                    this.lastTimestamp=performance.now();
+                    this.animFrameId=requestAnimationFrame(t=>this._animate(t));
                 }
-                if (state === 'running' && this.isPlaying && (this._needAudioRestart || this._wasInBackground)) {
-                    // resume 完了後にオーディオを再スケジュール
-                    this._needAudioRestart = false;
-                    this._wasInBackground  = false;
-                    this._startAudio();
+                return;
+            }
+            if(!check.waited){
+                check.waited=true;
+                this._audioCheck=setTimeout(inspect,600);
+                return;
+            }
+            this._audioRecovery=null;
+            this._parkAudio();
+            document.getElementById('audioRestore').hidden=false;
+        };
+        clearTimeout(this._audioCheck);
+        this._audioCheck=setTimeout(inspect,120);
+    }
+
+    _restoreAudio(force=false) {
+        if(document.hidden||this._isLoading)return;
+        this._wasInBackground=false;
+        this._refreshSilentAudio?.();
+        if(!this.isPlaying){
+            if(force){this._discardAudioContext();this._preWarmAudio();}
+            return;
+        }
+        const ctx=this._audioCtx;
+        if(!this._audioPark && ctx && (ctx.state!=='running' ||
+            Math.abs((performance.now()/1000-this.audioPlayStart)-(ctx.currentTime-this.audioPlayT0))>.25))
+            this._parkAudio();
+        if(force || this._audioCtx?.state==='closed'){
+            this._parkAudio();
+            this._discardAudioContext();
+            this._audioRecovery=null;
+        }
+        try {
+            this._preWarmAudio();
+            this._watchAudioClock(this._audioCtx);
+        } catch {
+            this._parkAudio();
+            document.getElementById('audioRestore').hidden=false;
+        }
+    }
+
+    _bindAudioRecovery() {
+        const hide=()=>{
+            this._clearInputState();
+            this._wasInBackground=true;
+            clearTimeout(this._audioCheck);
+            this._audioRecovery=null;
+            if(!this._bgPlayEnabled)this._parkAudio();
+        };
+        const show=()=>{
+            if(!document.hidden && (this._wasInBackground || this._audioCtx?.state==='interrupted' ||
+                this._audioCtx?.state==='suspended' || this._audioCtx?.state==='closed'))this._restoreAudio();
+        };
+        document.addEventListener('visibilitychange',()=>document.hidden?hide():show());
+        window.addEventListener('pagehide',e=>{
+            hide();
+            if(!e.persisted)this._stopAudio();
+            else this._parkAudio();
+        });
+        window.addEventListener('pageshow',show);
+        window.addEventListener('focus',show);
+        document.getElementById('audioRestore').addEventListener('click',()=>this._restoreAudio(true));
+        document.getElementById('audioResetBtn').addEventListener('click',()=>this._restoreAudio(true));
+        const unlock=e=>{
+            if(document.hidden||e.target.id==='audioRestore')return;
+            if(this._silentAudioEl?.paused && (this._bgPlayEnabled||document.getElementById('muteBypassBtn').classList.contains('on')))
+                this._refreshSilentAudio();
+            const ctx=this._audioCtx;
+            if(ctx && (ctx.state==='suspended'||ctx.state==='interrupted')){
+                ctx.resume().catch(()=>{});
+                if(this.isPlaying)this._watchAudioClock(ctx);
+            }
+        };
+        for(const event of ['touchend','pointerup','keydown'])document.addEventListener(event,unlock,{capture:true,passive:true});
+    }
+
+    _ensureAudioCtx() {
+        if(this._audioCtx?.state==='closed')this._discardAudioContext();
+        if(!this._audioCtx){
+            const ctx=this._audioCtx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+            this._initFxChain();
+            ctx.onstatechange=()=>{
+                if(ctx!==this._audioCtx||!this.isPlaying)return;
+                if(ctx.state!=='running'){
+                    this._parkAudio();
+                    if(!document.hidden && !this._audioRecovery)this._restoreAudio();
+                }else if(this._audioPark && !document.hidden){
+                    this._watchAudioClock(ctx);
                 }
             };
         }
-        if (this._audioCtx.state === 'suspended' || this._audioCtx.state === 'interrupted')
-            this._audioCtx.resume().catch(() => {});
+        if(this._audioCtx.state==='interrupted'||this._audioCtx.state==='suspended')
+            this._audioCtx.resume().catch(()=>{});
         // キー音用共有 GainNode（毎回生成するオーバーヘッドを削減）
         if (!this._keyGainNode) {
             this._keyGainNode = this._audioCtx.createGain();
@@ -4740,6 +4857,7 @@ class BMSViewer {
 
     _startAudio(startSec = null) {
         const resumeSec = startSec ?? this._currentMusicSec();
+        if(this._audioPark)this._clearAudioRecovery();
         this._ensureAudioCtx();
         this._stopAudio();
 
@@ -4961,6 +5079,7 @@ class BMSViewer {
 
     /* ── ZIP 読み込み ── */
     _beginLoad() {
+        this._clearAudioRecovery();
         this._resetPractice();
         this._clearInputState();
         const loadId = ++this._loadGeneration;
@@ -5093,14 +5212,7 @@ class BMSViewer {
             if (this.isPlaying){this.isPlaying=false;cancelAnimationFrame(this.animFrameId);}
             this._stopAudio();
             // AudioContextを閉じて内部デコード済みバッファ・LFOノードをすべて解放
-            if (this._audioCtx) {
-                this._audioCtx.close().catch(() => {});
-                this._audioCtx    = null;
-                this._fxChainInput= null;
-                this._fx          = null;
-                this._keyGainNode = null;
-                this._keyDirectGain = null;
-            }
+            this._discardAudioContext();
             this.wavBuffers={};
             this._pendingMp4Entries = pendingMp4Entries; // BGA ON 時まで遅延ロード
 
@@ -5569,8 +5681,7 @@ class BMSViewer {
                 targets.forEach(i => this.guideSoundLanes[i] = nextState);
                 btn.classList.toggle('active', nextState);
                 if (nextState && !this._audioCtx) {
-                    this._audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                    this._initFxChain();
+                    this._ensureAudioCtx();
                 }
             });
         });
@@ -5581,8 +5692,7 @@ class BMSViewer {
             btn.textContent = 'メトロノーム: ' + (this.metronomeEnabled ? 'ON' : 'OFF');
             btn.classList.toggle('active', this.metronomeEnabled);
             if (this.metronomeEnabled && !this._audioCtx) {
-                this._audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                this._initFxChain();
+                this._ensureAudioCtx();
             }
         });
 
@@ -5831,6 +5941,7 @@ class BMSViewer {
 
         // レーン入れ替え
         document.getElementById('swapInput').addEventListener('input', e => {
+            this._randomOrder=null;
             const expectedLen = this.currentSide === 'PM' ? 9 : 7;
             if (e.target.value.length === expectedLen) this._validateAndApplySwap(e.target.value);
             else { document.getElementById('swapInput').classList.remove('error','active'); document.getElementById('error').textContent=''; }
@@ -6329,7 +6440,7 @@ class BMSViewer {
             return el;
         };
         this._silentAudioEl = _createSilentAudio();
-        const _updateSilentAudio = () => {
+        const _updateSilentAudio = this._refreshSilentAudio = () => {
             const need = document.getElementById('muteBypassBtn').classList.contains('on') || this._bgPlayEnabled;
             if (need) this._silentAudioEl.play().catch(() => {});
             else { this._silentAudioEl.pause(); this._silentAudioEl.currentTime = 0; }
@@ -6661,14 +6772,7 @@ class BMSViewer {
                 document.getElementById('mirrorBtn').classList.remove('active');
                 document.getElementById('sRandomBtn').classList.remove('active');
                 document.getElementById('hRandomBtn').classList.remove('active');
-                const arr = this.currentSide === 'PM' ? [1,2,3,4,5,6,7,8,9] : [1,2,3,4,5,6,7];
-                for (let i = arr.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [arr[i], arr[j]] = [arr[j], arr[i]];
-                }
-                const val = arr.join('');
-                document.getElementById('swapInput').value = val;
-                this._validateAndApplySwap(val);
+                this._shuffleRandomOrder();
             }
         });
 
@@ -6747,6 +6851,7 @@ class BMSViewer {
 ・初期ゲージ値：ゲージの開始値を変更できます（2〜100%）
 
 <span class="help-h1">【REPEAT】</span>
+・再抽選を有効にすると、全リピート方式で折り返すたびにR・S・Hの配置が変わります。正規・MIRROR・手入力の配置は固定です。
 ・ONにすると指定した小節範囲をループ再生します
 ・開始点（緑）と終了点（赤）の小節番号を入力します
 
@@ -6937,72 +7042,7 @@ class BMSViewer {
 
         // ── iOS バックグラウンド復帰対策 ──────────────────────────────
         // 画面ロック・他アプリ切替で AudioContext が suspended/interrupted になる問題
-        // visibilitychange: タブ/アプリが前面に戻ったとき
-        document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') {
-                this._clearInputState();
-                if (this._bgPlayEnabled) return; // バックグラウンド再生ON: 音声継続
-                // タブ非表示・アプリ切替: バックグラウンドフラグを立て音声停止
-                this._wasInBackground = true;
-                if (this.isPlaying) {
-                    this._needAudioRestart = true;
-                    this._stopAudio();
-                }
-            } else {
-                // フォアグラウンド復帰
-                const needRestart = this.isPlaying && (this._needAudioRestart || this._wasInBackground);
-                this._wasInBackground = false;
-                if (!this._audioCtx) return;
-                const ctx = this._audioCtx;
-                if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
-                    ctx.resume().then(() => {
-                        if (needRestart) {
-                            this._needAudioRestart = false;
-                            this._startAudio();
-                        }
-                    }).catch(() => {
-                        // resume がユーザー操作待ちの場合: 次回タッチで再スタート
-                        if (this.isPlaying) this._needAudioRestart = true;
-                    });
-                } else if (ctx.state === 'running' && needRestart) {
-                    this._needAudioRestart = false;
-                    this._startAudio();
-                }
-            }
-        });
-
-        // pageshow: iOS Safari の BFCache（戻る/進むキャッシュ）からの復帰
-        window.addEventListener('pageshow', (e) => {
-            if (e.persisted && this._audioCtx) {
-                this._audioCtx.resume().then(() => {
-                    if (this.isPlaying) this._startAudio();
-                }).catch(() => {});
-            }
-        });
-
-        // 画面タッチ時に suspended な AudioContext を resume（iOS の制約対策）
-        // _wasInBackground / _needAudioRestart に関わらず、
-        // AudioContext が停止していた場合は再生中なら必ず音声を再スタート
-        document.addEventListener('touchstart', () => {
-            if (this._audioCtx &&
-               (this._audioCtx.state === 'suspended' || this._audioCtx.state === 'interrupted')) {
-                this._audioCtx.resume().then(() => {
-                    if (this.isPlaying) {
-                        this._needAudioRestart = false;
-                        this._wasInBackground  = false;
-                        this._startAudio();
-                    }
-                }).catch(() => {});
-            }
-        }, { passive: true });
-
-        // タブ・ウィンドウ・アプリを閉じたとき音声を強制停止（1回だけ登録）
-        const _forceStopOnClose = () => {
-            this._stopAudio();
-            if (this._audioCtx) this._audioCtx.close().catch(() => {});
-        };
-        window.addEventListener('beforeunload', _forceStopOnClose);
-        window.addEventListener('pagehide',     _forceStopOnClose);
+        this._bindAudioRecovery();
 
         // 頻繁にアクセスされる静的 DOM 要素をキャッシュ（毎フレーム getElementById を回避）
         this._elElapsed   = document.getElementById('statusElapsed');
@@ -7592,6 +7632,7 @@ class BMSViewer {
 
     /* laneSwapReverse だけ更新し、Rボタン表示を変えない内部用 */
     _applySwapSilent(val) {
+        this._randomOrder=null;
         const isPM = this.currentSide === 'PM';
         const defaultVal = isPM ? '123456789' : '1234567';
         const digits = val.trim().split('').map(Number);
@@ -7609,6 +7650,31 @@ class BMSViewer {
         }
         document.getElementById('swapInput').classList.remove('error','active');
         document.getElementById('error').textContent = '';
+    }
+
+    _shuffleRandomOrder() {
+        const input=document.getElementById('swapInput');
+        const original=this.currentSide==='PM'?'123456789':'1234567';
+        const keys=original.split('');
+        for(let i=keys.length-1;i>0;i--){
+            const j=Math.floor(Math.random()*(i+1));
+            [keys[i],keys[j]]=[keys[j],keys[i]];
+        }
+        // 正規配置と直前の配置を避ける。再試行回数は有限。
+        for(let i=0;i<2&&(keys.join('')===original||keys.join('')===input.value);i++)keys.push(keys.shift());
+        this._randomOrder=input.value=keys.join('');
+        this._validateAndApplySwap(input.value);
+    }
+
+    _rerollLoop() {
+        if(!document.getElementById('loopReroll').checked)return;
+        if(this.sRandomActive||this.hRandomActive){
+            this._buildNoteRandomMap(this.hRandomActive);
+            this.renderNotes();
+            this._updatePositions();
+        }else if(!this.mirrorActive && this._randomOrder && this._randomOrder===document.getElementById('swapInput').value){
+            this._shuffleRandomOrder();
+        }
     }
 
     _validateAndApplySwap(value) {
@@ -8406,7 +8472,8 @@ class BMSViewer {
         if(!this.isPlaying&&!afterCount&&beats){this._countIn(beats);return;}
         const btn=document.getElementById('playBtn');
         if (this.isPlaying) {
-            this._pausedMusicSec = this._currentMusicSec();
+            this._pausedMusicSec = this._audioPark?.sec ?? this._currentMusicSec();
+            this._clearAudioRecovery();
             if (!this.isPlayMode && this._hasHcnEvents) {
                 this._hcnAutoPause = {source:this.noteEvents, sec:this._pausedMusicSec, gauge:this._gaugeType,
                     init:this._gaugeInitPct, states:new Map([...this._hcnStates].map(([dl,state]) => [dl,{...state}]))};
@@ -8432,6 +8499,7 @@ class BMSViewer {
             this.isPlaying=true; btn.textContent='停止';
             btn.classList.replace('btn-success','btn-secondary');
             this._startAudio(this.loopEnabled ? this._px2sec(this.currentPixelPos) : resumeSec);
+            this._watchAudioClock(this._audioCtx);
             this.lastTimestamp=performance.now(); this._animate();
         }
     }
@@ -8461,6 +8529,7 @@ class BMSViewer {
     }
 
     _animate(rafTime) {
+        if(this._audioPark)return;
         if (!this.isPlaying) return;
         // rAF タイムスタンプを優先（performance.now() より正確）
         const now = (rafTime !== undefined) ? rafTime : performance.now();
@@ -8527,12 +8596,9 @@ class BMSViewer {
                     this._loopWrapInfo={prevEp:this.barStartPx[this.loopEnd],newStart:this._loopStartPx()};
                     if(speed>=this._ramp.end)this._disableRamp('上限 '+speed.toFixed(2)+' 倍に到達');
                 }
+                this._rerollLoop();
                 this._syncCombo();
                 this._resetPlayCounters();
-                // S/H-RANDOM: ループごとに新しいランダム配置を生成
-                if (this.sRandomActive || this.hRandomActive) {
-                    this._buildNoteRandomMap(this.hRandomActive);
-                }
                 if (this.isPlaying) this._startAudio(hasStops ? musicSec : null);
                 if(!hasStops)musicSec=this.audioStartSec;
             }
@@ -8850,7 +8916,7 @@ class BMSViewer {
     /* ── エフェクト: 判定ライン通過検出 ── */
     _playMetronome(isDownbeat) {
         try {
-            if (!this._audioCtx) { this._audioCtx = new (window.AudioContext || window.webkitAudioContext)(); this._initFxChain(); }
+            if (!this._audioCtx || this._audioCtx.state==='closed') this._ensureAudioCtx();
             const ctx = this._audioCtx;
             if (ctx.state === 'suspended') ctx.resume();
             const osc = ctx.createOscillator();
@@ -8876,7 +8942,7 @@ class BMSViewer {
 
     _playClap(isScratch) {
         try {
-            if (!this._audioCtx) { this._audioCtx = new (window.AudioContext || window.webkitAudioContext)(); this._initFxChain(); }
+            if (!this._audioCtx || this._audioCtx.state==='closed') this._ensureAudioCtx();
             const ctx = this._audioCtx;
             if (ctx.state === 'suspended') ctx.resume();
             const vol = isScratch ? this.volSC : this.volKey;
@@ -13018,7 +13084,7 @@ class BMSViewer {
             document.getElementById('fxEqHighVal').textContent=fDb(v);
             if(this._fx&&this._fxSettings.eqHigh.enabled) ramp(this._fx.eq.high.gain, v);
         });
-    }
+    }
 }
 
 const viewer = new BMSViewer();

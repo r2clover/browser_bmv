@@ -2643,6 +2643,17 @@
 .result-stat dt,.result-stat dd { margin:0; }
 #resultOverlay { z-index:10000; align-items:center; justify-content:center; }
 #resultOverlay.open { display:flex; }
+
+/* 同時押し。ノーツの寸法・判定位置を変えず中央に表示する。 */
+.show-chords .lane [data-chord]::after {
+    content:""; position:absolute; z-index:5; pointer-events:none;
+    top:50%; left:50%; transform:translate(-50%,-50%);
+    width:62%; max-width:26px; height:4px; border-radius:2px;
+    background:#ffe54a; box-shadow:0 0 0 1.5px #16121e;
+}
+.show-chords[data-chord-colors="2"] .lane :is([data-chord="1"],[data-chord="3"],[data-chord="5"])::after,
+.show-chords:not([data-chord-colors="1"],[data-chord-colors="2"]) .lane :is([data-chord="1"],[data-chord="4"])::after { background:#44faff; }
+.show-chords:not([data-chord-colors="1"],[data-chord-colors="2"]) .lane :is([data-chord="2"],[data-chord="5"])::after { background:#ff77c9; }
 </style>
 <script>
 /* ── ZIP ファイル名デコード（JSZip decodeFileName 用・同期） ──────────────
@@ -2978,7 +2989,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="detail-panel">
             <div class="detail-panel-header">
                 <span>詳細オプション</span>
-                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.095</span>
+                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.098</span>
                 <button class="detail-close" id="detailClose">✕</button>
             </div>
             <div class="detail-body">
@@ -3025,6 +3036,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 <span class="detail-label">移動ノーツ</span>
                 <button class="fx-btn on" id="quantHighlightOffBtn">通常</button>
                 <button class="fx-btn"   id="quantHighlightOnBtn">赤枠表示</button>
+            </div>
+            <div class="detail-section">
+                <label style="display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer">
+                    <input type="checkbox" id="chordMarks" style="width:20px;height:20px;accent-color:#53dba6">
+                    同時押しマーク
+                </label>
+                <select id="chordColors" class="fx-btn" aria-label="同時押しマークの色数">
+                    <option value="1">1色</option>
+                    <option value="2">2色</option>
+                    <option value="3" selected>3色</option>
+                </select>
+                <span aria-hidden="true" style="color:#ffe54a">━</span>
+                <span aria-hidden="true" id="chordCyan" style="color:#44faff">━</span>
+                <span aria-hidden="true" id="chordPink" style="color:#ff77c9">━</span>
             </div>
             <!-- コントローラー -->
             <div class="detail-section nowrap" id="iidxControllerSection" style="display:none;">
@@ -4239,6 +4264,14 @@ class BMSViewer {
     }
 
     // 保存する操作を明示する。ファイルを開く・再生・HOLDなどは復元しない。
+    _setChordColors(value) {
+        const count=[1,2,3].includes(value)?value:3;
+        document.getElementById('chordColors').value=String(count);
+        document.documentElement.dataset.chordColors=String(count);
+        document.getElementById('chordCyan').hidden=count<2;
+        document.getElementById('chordPink').hidden=count<3;
+    }
+
     _settingsControls() {
         const groups = [
             'resHighBtn resLowBtn',
@@ -4286,7 +4319,7 @@ class BMSViewer {
         values.justFrameInput = this._justFrameInterval;
         const choices = Object.fromEntries(groups.map(ids => [ids[0], ids.find(id => active(document.getElementById(id))) || ids[0]]));
         choices.sudModeABtn = 'sudMode' + this.sudMode + 'Btn';
-        return { format:'bms-viewr-settings', schemaVersion:2, loopReroll:document.getElementById('loopReroll').checked, psStep:document.getElementById('psStep').value, eco:this._eco, side:this.currentSide,
+        return { format:'bms-viewr-settings', schemaVersion:2, chordColors:Number(document.getElementById('chordColors').value), chordMarks:document.getElementById('chordMarks').checked, loopReroll:document.getElementById('loopReroll').checked, psStep:document.getElementById('psStep').value, eco:this._eco, side:this.currentSide,
             iidxAdjustProfiles:structuredClone(this._iidxAdjustProfiles), iidxAdjustStyle:this._lastIidxAdjustStyle,
             choices, toggles:Object.fromEntries(toggles.map(id => [id, active(document.getElementById(id))])), values,
             covers:{sud:this.sudCoverUnits, lift:this.liftCoverUnits}, pitch:{sc:this.pitchSC, key:this.pitchKey},
@@ -4357,6 +4390,9 @@ class BMSViewer {
         try {
             const { groups, toggles, inputs } = this._settingsControls();
             const active = el => el.classList.contains('on') || el.classList.contains('active');
+            this._setChordColors(data.chordColors);
+            document.getElementById('chordMarks').checked=data.chordMarks===true;
+            document.documentElement.classList.toggle('show-chords',data.chordMarks===true);
             document.getElementById('loopReroll').checked=data.loopReroll===true;
             this._setEco(data.eco === true);
             document.getElementById('psStep').value = ['0.01','0.05','0.10'].includes(data.psStep) ? data.psStep : '0.05';
@@ -5668,6 +5704,16 @@ class BMSViewer {
 
         // HS
         this._bindSpeedControls();
+        document.getElementById('chordColors').addEventListener('change',e=>this._setChordColors(Number(e.target.value)));
+        document.getElementById('chordMarks').addEventListener('change',e=>{
+            document.documentElement.classList.toggle('show-chords',e.target.checked);
+        });
+        document.getElementById('loopReroll').addEventListener('change',()=>{
+            if(this.bmsData && this._seamlessBounds()){
+                this._loopInputs=null;
+                this._updatePositions();
+            }
+        });
         this._initPractice();
 
         document.querySelectorAll('.side-btn').forEach(b =>
@@ -7530,7 +7576,7 @@ class BMSViewer {
     /* ============================================================
        S-RANDOM / H-RANDOM: ノーツ単位ランダムマッピング生成
        ============================================================ */
-    _buildNoteRandomMap(hMode) {
+    _buildNoteRandomMap(hMode, preview=false) {
         if (!this.bmsData) return;
         const shuffle = arr => {
             for (let i = arr.length - 1; i > 0; i--) {
@@ -7591,6 +7637,7 @@ class BMSViewer {
             }
         }
 
+        if(preview)return map;
         this._noteRandomMap = map;
     }
 
@@ -7652,7 +7699,7 @@ class BMSViewer {
         document.getElementById('error').textContent = '';
     }
 
-    _shuffleRandomOrder() {
+    _drawRandomOrder() {
         const input=document.getElementById('swapInput');
         const original=this.currentSide==='PM'?'123456789':'1234567';
         const keys=original.split('');
@@ -7662,18 +7709,55 @@ class BMSViewer {
         }
         // 正規配置と直前の配置を避ける。再試行回数は有限。
         for(let i=0;i<2&&(keys.join('')===original||keys.join('')===input.value);i++)keys.push(keys.shift());
-        this._randomOrder=input.value=keys.join('');
+        return keys.join('');
+    }
+
+    _shuffleRandomOrder(order=this._drawRandomOrder()) {
+        const input=document.getElementById('swapInput');
+        this._randomOrder=input.value=order;
         this._validateAndApplySwap(input.value);
     }
 
+    _loopRandomMode() {
+        if(!document.getElementById('loopReroll').checked)return '';
+        if(this.sRandomActive||this.hRandomActive)return this.hRandomActive?'H':'S';
+        return !this.mirrorActive && this._randomOrder && this._randomOrder===document.getElementById('swapInput').value?'R':'';
+    }
+
+    _prepareLoopOrder(mode) {
+        if(!mode){this._nextLoopOrder=null;return null;}
+        let plan=this._nextLoopOrder;
+        if(!plan || plan.mode!==mode || plan.events!==this.noteEvents){
+            const order=mode==='R'?this._drawRandomOrder():null;
+            const swap=[];
+            const base=this.currentSide==='PM'?0:1;
+            if(order)Array.from(order,(key,i)=>{swap[Number(key)-1+base]=i+base;});
+            plan=this._nextLoopOrder={mode,events:this.noteEvents,order,swap,
+                map:order?null:this._buildNoteRandomMap(mode==='H',true)};
+        }
+        // 先押しも、次周に表示するレーンで検索する。
+        plan.lanes=new Map();
+        for(const e of this.noteEvents){
+            if(e.isEnd||e.isAutoBgm||this._seamlessEventExcluded(e))continue;
+            const {dl}=this._resolveLane(e._sourceNote,plan);
+            if(!plan.lanes.has(dl))plan.lanes.set(dl,[]);
+            plan.lanes.get(dl).push(e);
+        }
+        for(const notes of plan.lanes.values())notes.sort((a,b)=>a._judgeSec-b._judgeSec);
+        return plan;
+    }
+
     _rerollLoop() {
-        if(!document.getElementById('loopReroll').checked)return;
-        if(this.sRandomActive||this.hRandomActive){
-            this._buildNoteRandomMap(this.hRandomActive);
+        const mode=this._loopRandomMode();
+        const plan=this.loopMode==='seamless' && this._nextLoopOrder?.mode===mode?this._nextLoopOrder:null;
+        this._nextLoopOrder=null;
+        if(!mode)return;
+        if(mode==='R')this._shuffleRandomOrder(plan?.order);
+        else {
+            if(plan)this._noteRandomMap=plan.map;
+            else this._buildNoteRandomMap(mode==='H');
             this.renderNotes();
             this._updatePositions();
-        }else if(!this.mirrorActive && this._randomOrder && this._randomOrder===document.getElementById('swapInput').value){
-            this._shuffleRandomOrder();
         }
     }
 
@@ -8093,6 +8177,25 @@ class BMSViewer {
         this._quantizeMap = result;
     }
 
+    _markChords() {
+        // ノーツ生成時にだけ集計。複製されるループ予告にも属性が引き継がれる。
+        const groups=new Map();
+        for(const el of this.noteElements){
+            if(!el._sourceNote || el._loopPreview || (!el._headNote && !el.classList.contains('note')))continue;
+            const pos=Math.round(el._pixelPos*1e6);
+            const group=groups.get(pos);
+            if(group)group.push(el);
+            else groups.set(pos,[el]);
+        }
+        let color=0;
+        for(const pos of [...groups.keys()].sort((a,b)=>a-b)){
+            const group=groups.get(pos);
+            if(group.length<2 || !group.some(el=>el.parentNode!==group[0].parentNode))continue;
+            for(const el of group)(el._headNote||el).dataset.chord=String(color);
+            color=(color+1)%6; // 2色と3色の共通周期。切り替え時の再描画を不要にする。
+        }
+    }
+
     renderNotes() {
         this._resetCommonScroll();
         this.noteElements.forEach(el=>el.remove()); this.noteElements=[]; this.lnElements=[];
@@ -8137,15 +8240,17 @@ class BMSViewer {
         const PM_COLORS     = ['pm-white','pm-yellow','pm-green','pm-blue','pm-red','pm-blue','pm-green','pm-yellow','pm-white'];
         const PM_LN_CLASSES = ['ln-pm-white','ln-pm-yellow','ln-pm-green','ln-pm-blue','ln-pm-red','ln-pm-blue','ln-pm-green','ln-pm-yellow','ln-pm-white'];
         const PM_CAP_PFX    = ['cn-pm-white','cn-pm-yellow','cn-pm-green','cn-pm-blue','cn-pm-red','cn-pm-blue','cn-pm-green','cn-pm-yellow','cn-pm-white'];
-        const applyLane = (note) => {
+        const applyLane = this._resolveLane = (note,plan) => {
+            const map=plan?plan.map:this._noteRandomMap;
+            const swap=plan?plan.swap:this.laneSwapReverse;
             if (this.currentSide === 'PM') {
                 let dl = note.lane; // 0-8
-                if ((this.sRandomActive || this.hRandomActive) && this._noteRandomMap) {
-                    dl = this._noteRandomMap.get(note) ?? note.lane;
+                if ((this.sRandomActive || this.hRandomActive) && map) {
+                    dl = map.get(note) ?? note.lane;
                 } else if (this.mirrorActive) {
                     dl = 8 - note.lane; // 0↔8, 1↔7, 2↔6, 3↔5, 4→4
-                } else if (this.laneSwapReverse) {
-                    dl = this.laneSwapReverse[note.lane] ?? note.lane;
+                } else if (swap) {
+                    dl = swap[note.lane] ?? note.lane;
                 }
                 return { dl, swappedLane: dl };
             }
@@ -8155,12 +8260,12 @@ class BMSViewer {
             let swappedLane = _baseLane;
             // M/S/H はスクラッチ以外に適用（優先順: S/H > M > LANE入力）
             if ((this.sRandomActive || this.hRandomActive) &&
-                _baseLane >= 1 && _baseLane <= 7 && this._noteRandomMap) {
-                swappedLane = this._noteRandomMap.get(note) ?? _baseLane;
+                _baseLane >= 1 && _baseLane <= 7 && map) {
+                swappedLane = map.get(note) ?? _baseLane;
             } else if (this.mirrorActive && _baseLane >= 1 && _baseLane <= 7) {
                 swappedLane = 8 - _baseLane; // MIRROR: 1↔7, 2↔6, 3↔5, 4→4
-            } else if (_baseLane >= 1 && _baseLane <= 7 && this.laneSwapReverse) {
-                swappedLane = this.laneSwapReverse[_baseLane];
+            } else if (_baseLane >= 1 && _baseLane <= 7 && swap) {
+                swappedLane = swap[_baseLane];
             }
             let dl = swappedLane;
             if (this.currentSide==='2P') dl = swappedLane===0 ? 7 : swappedLane-1;
@@ -8178,7 +8283,7 @@ class BMSViewer {
             const { dl, swappedLane } = applyLane(note);
             if(dl<0||dl>=this.laneCount) return;
             const px=this._pos2px(_qp(note));
-            const el=document.createElement('div'); el.className='note';
+            const el=document.createElement('div'); el.className='note'; el._sourceNote=note;
             if (this.currentSide === 'PM') {
                 el.classList.add(PM_COLORS[swappedLane] || 'pm-red');
             } else {
@@ -8204,7 +8309,7 @@ class BMSViewer {
             const startPx = this._pos2px(_qp(note));
             const endPx   = this._pos2px(note.endPosition);
             const height  = Math.max(endPx - startPx, 4);
-            const el = document.createElement('div'); el.className='note-ln';
+            const el = document.createElement('div'); el.className='note-ln'; el._sourceNote=note;
             if (this.currentSide === 'PM') {
                 el.classList.add(PM_LN_CLASSES[swappedLane] || 'ln-pm-red');
             } else {
@@ -8314,19 +8419,20 @@ class BMSViewer {
                 const mec = document.createElement('div');
                 mec.className = 'bss-end-cap';
                 el.appendChild(mec);
-                el._headNote = mns; el._headCap = msc;
+                el._headNote = mns; el._headCap = msc; el._sourceNote=firstNote;
                 el._dl = dl;
                 lanes[dl].appendChild(el); this.noteElements.push(el); this.lnElements.push(el);
                 // 中間ノーツの区切りライン（lane 内の絶対位置に配置）
                 for (const px of dividerPxs) {
                     const div = document.createElement('div'); div.className='mss-divider';
-                    div._pixelPos   = px;div._loopOwnerStart=startPx;
+                    div._pixelPos   = px;div._loopOwnerStart=startPx;div._sourceNote=firstNote;
                     div.style.bottom = '0'; div.style.translate='0px '+(-(px-this.currentPixelPos))+'px';
                     lanes[dl].appendChild(div); this.noteElements.push(div);
                 }
             }
         }
 
+        this._markChords();
         this._syncPNGChargeParts();
 
         // ── noteEvents リスト構築（判定ライン通過検出用） ──
@@ -8343,7 +8449,7 @@ class BMSViewer {
             const _wavPos = (this._quantizeMap && this.quantizeWav) ? _visPos : note.position;
             const px      = this._pos2px(_wavPos);
             const laneType = swappedLane===0 ? 'scratch' : [1,3,5,7].includes(swappedLane) ? 'white-key' : 'black-key';
-            const headEv = { px, _wavPosFrac: _wavPos, dl, laneType, swappedLane, wavId: note._rawVal||null };
+            const headEv = { px, _sourceNote:note, _wavPosFrac: _wavPos, dl, laneType, swappedLane, wavId: note._rawVal||null };
             if(mssLoopOwners.has(note))headEv._loopOwnerStart=this._pos2px(mssLoopOwners.get(note));
             headEv.isHCN = !!note.isHCN && this.currentSide !== 'PM';
             this.noteEvents.push(headEv);
@@ -11009,6 +11115,7 @@ class BMSViewer {
         if(distance<-.35 || distance>.25)return false;
         const start=this._px2sec(bounds.start);
         const nextSec=start+distance*speed;
+        if(this._nextLoopOrder)laneNotes=this._nextLoopOrder.lanes.get(dl)||[];
         const queued=this._loopInputs || [];
         const first=this._noteLowerBound(laneNotes,start-.35*speed,'_judgeSec');
         let target=null;
@@ -12138,13 +12245,35 @@ class BMSViewer {
         }
     }
 
+    _colorLoopPreview(el,lane) {
+        const pm=this.currentSide==='PM';
+        if(!pm && lane===0)return;
+        const white=lane%2===1;
+        const color=pm?'pm-'+['white','yellow','green','blue','red','blue','green','yellow','white'][lane]
+            :white?'white-key':'black-key';
+        const body=pm?'ln-'+color:white?'ln-white':'ln-blue';
+        const cap=pm?'cn-'+color:white?'cn-white':'cn-blue';
+        for(const part of [el,...el.children]){
+            for(const cls of [...part.classList]){
+                if(/^(white-key|black-key|pm-(white|blue|green|yellow|red))$/.test(cls))part.classList.replace(cls,color);
+                else if(/^ln-(white|blue|pm-\w+)$/.test(cls))part.classList.replace(cls,body);
+                else if(/^cn-(white|blue|pm-\w+)-(start|end)-cap$/.test(cls))
+                    part.classList.replace(cls,cap+(cls.endsWith('-start-cap')?'-start-cap':'-end-cap'));
+            }
+        }
+    }
+
     _syncSeamlessDraw() {
-        const bounds=this._seamlessBounds(),key=bounds?bounds.start+':'+bounds.end:'';
+        const bounds=this._seamlessBounds();
+        const mode=bounds?this._loopRandomMode():'';
+        const key=bounds?bounds.start+':'+bounds.end+':'+mode:'';
         if(this._seamlessDrawSource===this.noteElements&&this._seamlessDrawKey===key)return;
         this._clearDrawIndex();this._restoreDrawDOM();
         for(let i=this.noteElements.length-1;i>=0;i--)if(this.noteElements[i]._loopPreview){this.noteElements[i].remove();this.noteElements.splice(i,1);}
         this._seamlessDrawSource=this.noteElements;this._seamlessDrawKey=key;
         const previews=[];
+        const plan=this._prepareLoopOrder(mode);
+        const lanes=plan?document.querySelectorAll('.lane'):null;
         if(bounds){
             for(const [dl,held] of this._heldLN||[])if(this._seamlessEventExcluded(held.tailEvent?._headEvent||held.tailEvent)) {this._heldLN.delete(dl);this._stopHoldBomb(dl);}
             for(const [dl,state] of this._hcnStates||[])if(this._seamlessEventExcluded(state.head))this._endHcn(dl);
@@ -12162,12 +12291,13 @@ class BMSViewer {
                 el._loopDrawEnd=bounds.end;
                 el.style.height=Math.max(0,bounds.end-(el._drawPixelPos??start))+'px';
             }
-            if(end!==undefined&&!el._loopExcluded){
+            const projected=plan && el._sourceNote && (el._drawPixelPos??start)<=bounds.start+961;
+            if((end!==undefined||projected)&&!el._loopExcluded){
                 const preview=el.cloneNode(true);
                 preview._loopPreview=true;preview._pixelPos=start+bounds.span;
-                preview._pixelEndPos=Math.min(end,bounds.end)+bounds.span;
+                if(end!==undefined)preview._pixelEndPos=Math.min(end,bounds.end)+bounds.span;
                 preview._drawPixelPos=(el._drawPixelPos??start)+bounds.span;
-                preview._drawPixelEndPos=(el._loopDrawEnd??el._drawPixelEndPos??end)+bounds.span;
+                if(end!==undefined)preview._drawPixelEndPos=(el._loopDrawEnd??el._drawPixelEndPos??end)+bounds.span;
                 preview.style.translate='0px '+(this.currentPixelPos-preview._drawPixelPos)+'px';
                 for(const part of [el._headNote,el._headCap])if(part?.parentNode===el){const copy=preview.children[[...el.children].indexOf(part)];copy.style.translate='';copy.style.display='';}
                 preview._dl=el._dl;preview._pngPartsDetached=el._pngPartsDetached;
@@ -12175,7 +12305,14 @@ class BMSViewer {
                 preview.style.setProperty('--png-cn-active-beam','var(--png-cn-beam0)');
                 preview._dimMask=el._dimMask?.parentNode===el?preview.children[[...el.children].indexOf(el._dimMask)]:null;
                 if(preview._dimMask)preview._dimMask.style.display='';
-                el.parentNode?.appendChild(preview);previews.push(preview);
+                let parent=el.parentNode;
+                if(plan && el._sourceNote){
+                    const {dl,swappedLane}=this._resolveLane(el._sourceNote,plan);
+                    parent=lanes[dl];
+                    preview._dl=dl;
+                    this._colorLoopPreview(preview,swappedLane);
+                }
+                parent?.appendChild(preview);previews.push(preview);
             }
         }
         this.noteElements.push(...previews);
@@ -12314,7 +12451,7 @@ class BMSViewer {
             let count=0;
             for(const record of visible){
                 let start=record.start;
-                if(record.el._pixelEndPos===undefined&&start>=bounds.start&&start<bounds.end&&start<cur-100&&start+bounds.span>cur)start+=bounds.span;
+                if(!(this._nextLoopOrder&&record.el._sourceNote)&&record.el._pixelEndPos===undefined&&start>=bounds.start&&start<bounds.end&&start<cur-100&&start+bounds.span>cur)start+=bounds.span;
                 if(start<=cur+961&&start+(record.end-record.start)>=cur-151){record._visibleGeneration=generation;visible[count++]=record;}
                 else record._visibleGeneration=0;
             }
@@ -12374,7 +12511,7 @@ class BMSViewer {
             const drawPos = el._drawPixelPos ?? el._pixelPos;
             const drawEnd = el._loopDrawEnd ?? el._drawPixelEndPos ?? el._pixelEndPos;
             let effPos = drawPos;
-            if (_smls && _smlsSpan > 0 && el._pixelEndPos===undefined && effPos >= _smlsSp && effPos < _smlsEp && effPos < cur - 100) {
+            if (_smls && !(this._nextLoopOrder&&el._sourceNote) && _smlsSpan > 0 && el._pixelEndPos===undefined && effPos >= _smlsSp && effPos < _smlsEp && effPos < cur - 100) {
                 const shifted = effPos + _smlsSpan;
                 if (shifted > cur) effPos = shifted;
             }

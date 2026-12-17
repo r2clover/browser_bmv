@@ -2652,7 +2652,7 @@
     background:#ffe54a; box-shadow:0 0 0 1.5px #16121e;
 }
 .show-chords[data-chord-colors="2"] .lane :is([data-chord="1"],[data-chord="3"],[data-chord="5"])::after,
-.show-chords:not([data-chord-colors="1"],[data-chord-colors="2"]) .lane :is([data-chord="1"],[data-chord="4"])::after { background:#44faff; }
+.show-chords:not([data-chord-colors="1"],[data-chord-colors="2"]) .lane :is([data-chord="1"],[data-chord="4"])::after { background:#39ff55; }
 .show-chords:not([data-chord-colors="1"],[data-chord-colors="2"]) .lane :is([data-chord="2"],[data-chord="5"])::after { background:#ff77c9; }
 </style>
 <script>
@@ -2989,7 +2989,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="detail-panel">
             <div class="detail-panel-header">
                 <span>詳細オプション</span>
-                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.098</span>
+                <span style="font-size:16px; color:#666; font-weight:normal; margin-left:auto; margin-right:12px;">v1.099</span>
                 <button class="detail-close" id="detailClose">✕</button>
             </div>
             <div class="detail-body">
@@ -3048,7 +3048,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     <option value="3" selected>3色</option>
                 </select>
                 <span aria-hidden="true" style="color:#ffe54a">━</span>
-                <span aria-hidden="true" id="chordCyan" style="color:#44faff">━</span>
+                <span aria-hidden="true" id="chordGreen" style="color:#39ff55">━</span>
                 <span aria-hidden="true" id="chordPink" style="color:#ff77c9">━</span>
             </div>
             <!-- コントローラー -->
@@ -4268,7 +4268,7 @@ class BMSViewer {
         const count=[1,2,3].includes(value)?value:3;
         document.getElementById('chordColors').value=String(count);
         document.documentElement.dataset.chordColors=String(count);
-        document.getElementById('chordCyan').hidden=count<2;
+        document.getElementById('chordGreen').hidden=count<2;
         document.getElementById('chordPink').hidden=count<3;
     }
 
